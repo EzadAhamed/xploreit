@@ -42,19 +42,35 @@
         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
     }
 
+    /* One-row filter grid: 5 equal selects + 1 auto-width button group */
     .filters-form {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 1rem;
-        align-items: flex-end;
+        display: grid;
+        grid-template-columns: repeat(5, 1fr) auto;
+        gap: 0.75rem;
+        align-items: end;
+    }
+
+    /* Narrow viewport fallback */
+    @media (max-width: 900px) {
+        .filters-form {
+            grid-template-columns: repeat(3, 1fr);
+        }
+        .filter-actions {
+            grid-column: 1 / -1;
+            justify-content: flex-start;
+        }
+    }
+
+    @media (max-width: 580px) {
+        .filters-form {
+            grid-template-columns: 1fr 1fr;
+        }
     }
 
     .filter-group {
         display: flex;
         flex-direction: column;
         gap: 0.4rem;
-        min-width: 140px;
-        flex: 1;
     }
 
     .filter-group label {
@@ -65,13 +81,12 @@
         letter-spacing: 0.05em;
     }
 
-    /* Button group — sits at bottom of form via parent align-items:flex-end */
+    /* Button group */
     .filter-actions {
         display: flex;
         gap: 0.5rem;
         align-items: center;
-        flex-shrink: 0;
-        margin-bottom: 0;     /* aligns with bottom edge of selects */
+        padding-bottom: 0;
     }
 
     .filter-select {
