@@ -85,14 +85,14 @@
         background: var(--primary);
         color: #fff;
         border: none;
-        padding: 0 1.2rem;
+        padding: 0 1.4rem;
         border-radius: 8px;
         font-weight: 600;
         font-size: 0.9rem;
         cursor: pointer;
         transition: all 0.2s;
         box-sizing: border-box;
-        height: 40px;
+        height: 100%;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -108,16 +108,15 @@
         background: transparent;
         color: var(--text-muted);
         border: 1px solid var(--border);
-        padding: 0 1.2rem;
+        padding: 0 1.4rem;
         border-radius: 8px;
         font-weight: 600;
         font-size: 0.9rem;
         cursor: pointer;
         transition: all 0.2s;
         text-decoration: none;
-        text-align: center;
         box-sizing: border-box;
-        height: 40px;
+        height: 100%;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -531,7 +530,7 @@
         </div>
         <div class="filter-group">
             <label>&nbsp;</label>
-            <div style="display:flex; gap:0.5rem; align-items:stretch;">
+            <div style="display:flex; gap:0.5rem; align-items:stretch; height:40px;">
                 <button type="submit" class="btn-apply">Apply Filters</button>
                 <a href="{{ url_for('reports.view_reports') }}" class="btn-reset">Reset</a>
             </div>
