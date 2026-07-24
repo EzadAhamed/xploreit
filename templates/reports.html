@@ -85,7 +85,7 @@
         background: var(--primary);
         color: #fff;
         border: none;
-        padding: 0.6rem 1.2rem;
+        padding: 0 1.2rem;
         border-radius: 8px;
         font-weight: 600;
         font-size: 0.9rem;
@@ -96,6 +96,7 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        white-space: nowrap;
     }
 
     .btn-apply:hover {
@@ -107,7 +108,7 @@
         background: transparent;
         color: var(--text-muted);
         border: 1px solid var(--border);
-        padding: 0.6rem 1.2rem;
+        padding: 0 1.2rem;
         border-radius: 8px;
         font-weight: 600;
         font-size: 0.9rem;
@@ -120,6 +121,7 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        white-space: nowrap;
     }
 
     .btn-reset:hover {
@@ -529,9 +531,9 @@
         </div>
         <div class="filter-group">
             <label>&nbsp;</label>
-            <div style="display: flex; gap: 0.5rem; width: 100%; align-items: center; height: 40px;">
-                <button type="submit" class="btn-apply" style="flex: 1; height: 100%;">Apply Filters</button>
-                <a href="{{ url_for('reports.view_reports') }}" class="btn-reset" style="flex: 1; height: 100%; white-space: nowrap;">Reset</a>
+            <div style="display:flex; gap:0.5rem; align-items:stretch;">
+                <button type="submit" class="btn-apply">Apply Filters</button>
+                <a href="{{ url_for('reports.view_reports') }}" class="btn-reset">Reset</a>
             </div>
         </div>
     </form>
