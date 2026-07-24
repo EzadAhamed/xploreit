@@ -127,7 +127,11 @@ def view_batch_details(batch_id):
     try:
         batch = batch_service.get_batch_by_id(batch_id)
         students = student_service.get_students_by_batch(batch_id)
-        return render_template("batch_details.html", batch=batch, students=students)
+        # Fetch updated sessions (triggers auto-substitution/extensions)
+        sessions = batch_service.get_batch_sessions_with_availability(batch_id)
+        # Refresh batch details in case end date got extended
+        batch = batch_service.get_batch_by_id(batch_id)
+        return render_template("batch_details.html", batch=batch, students=students, sessions=sessions)
     except ValueError as e:
         flash(str(e), "error")
         return redirect(url_for("batch_bp.list_batches"))
@@ -299,5 +303,45 @@ def api_get_course_students(course_id):
         return jsonify({"success": True, "students": students})
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 400
+
+
+@batch_bp.route("/api/batches/<int:batch_id>/sessions/<int:session_id>/substitutes")
+def api_get_eligible_substitutes(batch_id, session_id):
+    try:
+        sessions = batch_service.batch_model.get_batch_sessions(batch_id)
+        target_session = next((s for s in sessions if s["session_id"] == session_id), None)
+        if not target_session:
+            return jsonify({"success": False, "error": "Session not found."}), 404
+            
+        substitutes = batch_service.get_eligible_substitutes(
+            batch_id=batch_id,
+            session_date=target_session["session_date"],
+            slot_type=target_session["slot_type"]
+        )
+        return jsonify({"success": True, "substitutes": substitutes})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+
+@batch_bp.route("/batches/<int:batch_id>/sessions/<int:session_id>/manage", methods=["POST"])
+def manage_session(batch_id, session_id):
+    action = request.form.get("action")
+    trainer_id = request.form.get("trainer_id")
+    reason = request.form.get("cancellation_reason")
+    
+    try:
+        res = batch_service.manual_manage_session(
+            batch_id=batch_id,
+            session_id=session_id,
+            action=action,
+            trainer_id=trainer_id,
+            reason=reason,
+            updated_by="Admin"
+        )
+        flash(res["message"], "success")
+    except ValueError as e:
+        flash(str(e), "error")
+        
+    return redirect(url_for("batch_bp.view_batch_details", batch_id=batch_id))
 
 

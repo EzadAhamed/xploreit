@@ -90,12 +90,17 @@ class CourseModel:
         return cur.rowcount>0
 
     def delete_course(self, course_id):
+        import sqlite3
         conn=self.get_connection()
-        cur=conn.cursor()
-        cur.execute("DELETE FROM Course WHERE id=?",(course_id,))
-        conn.commit()
-        conn.close()
-        return cur.rowcount>0
+        try:
+            cur=conn.cursor()
+            cur.execute("DELETE FROM Course WHERE id=?",(course_id,))
+            conn.commit()
+            return cur.rowcount>0
+        except sqlite3.IntegrityError:
+            raise ValueError("Cannot delete course because it is referenced by one or more batches.")
+        finally:
+            conn.close()
 
     def course_exists(self, course_name, exclude_id=None):
         conn=self.get_connection()

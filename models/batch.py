@@ -467,3 +467,131 @@ class BatchModel:
         finally:
             conn.close()
 
+    def create_batch_session(self, batch_id, session_date, slot_type, trainer_id, original_trainer_id, is_substitute, status, cancellation_reason=None, is_extended=0, created_by=None):
+        conn = self.get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO batch_session (
+                    batch_id, session_date, slot_type, trainer_id, original_trainer_id,
+                    is_substitute, status, cancellation_reason, is_extended, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (batch_id, session_date, slot_type, trainer_id, original_trainer_id,
+                  is_substitute, status, cancellation_reason, is_extended, created_by))
+            conn.commit()
+            return cursor.lastrowid
+        finally:
+            conn.close()
+
+    def get_batch_sessions(self, batch_id):
+        conn = self.get_connection()
+        try:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT bs.*, 
+                       t.full_name AS trainer_name,
+                       ot.full_name AS original_trainer_name
+                FROM batch_session bs
+                LEFT JOIN trainer t ON bs.trainer_id = t.trainer_id
+                LEFT JOIN trainer ot ON bs.original_trainer_id = ot.trainer_id
+                WHERE bs.batch_id = ?
+                ORDER BY bs.session_date ASC
+            """, (batch_id,))
+            return [dict(row) for row in cursor.fetchall()]
+        finally:
+            conn.close()
+
+    def update_batch_session(self, session_id, trainer_id, is_substitute, status, cancellation_reason, updated_by=None):
+        conn = self.get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                UPDATE batch_session
+                SET trainer_id = ?,
+                    is_substitute = ?,
+                    status = ?,
+                    cancellation_reason = ?,
+                    updated_at = CURRENT_TIMESTAMP,
+                    updated_by = ?
+                WHERE session_id = ?
+            """, (trainer_id, is_substitute, status, cancellation_reason, updated_by, session_id))
+            conn.commit()
+            return cursor.rowcount > 0
+        finally:
+            conn.close()
+
+    def delete_future_scheduled_sessions(self, batch_id, from_date):
+        conn = self.get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                DELETE FROM batch_session
+                WHERE batch_id = ?
+                  AND session_date >= ?
+                  AND status = 'Scheduled'
+            """, (batch_id, from_date))
+            conn.commit()
+            return cursor.rowcount > 0
+        finally:
+            conn.close()
+
+    def check_trainer_session_conflict(self, trainer_id, date_str, slot_type, exclude_batch_id=None):
+        """
+        Checks if a trainer already has a session scheduled in the same slot_type on a specific date.
+        """
+        if not trainer_id:
+            return None
+        sql = """
+            SELECT bs.*, b.batch_name
+            FROM batch_session bs
+            JOIN batch b ON bs.batch_id = b.batch_id
+            WHERE bs.trainer_id = ?
+              AND bs.session_date = ?
+              AND bs.slot_type = ?
+              AND bs.status = 'Scheduled'
+        """
+        params = [trainer_id, date_str, slot_type]
+        if exclude_batch_id:
+            sql += " AND bs.batch_id <> ?"
+            params.append(exclude_batch_id)
+            
+        conn = self.get_connection()
+        row = conn.execute(sql, params).fetchone()
+        conn.close()
+        return dict(row) if row else None
+
+    def get_active_batches_count_for_trainer(self, trainer_id):
+        conn = self.get_connection()
+        try:
+            cursor = conn.cursor()
+            # Count batches where this trainer is primary and status is In Progress
+            cursor.execute("""
+                SELECT COUNT(*) FROM batch 
+                WHERE trainer_id = ? 
+                  AND status = 'In Progress'
+            """, (trainer_id,))
+            return cursor.fetchone()[0] or 0
+        finally:
+            conn.close()
+
+    def get_substitute_history(self, batch_id):
+        conn = self.get_connection()
+        try:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT bs.*, 
+                       t.full_name AS trainer_name,
+                       ot.full_name AS original_trainer_name
+                FROM batch_session bs
+                LEFT JOIN trainer t ON bs.trainer_id = t.trainer_id
+                LEFT JOIN trainer ot ON bs.original_trainer_id = ot.trainer_id
+                WHERE bs.batch_id = ?
+                  AND (bs.is_substitute = 1 OR bs.status IN ('Cancelled', 'Trainer Leave'))
+                ORDER BY bs.session_date ASC
+            """, (batch_id,))
+            return [dict(row) for row in cursor.fetchall()]
+        finally:
+            conn.close()
+

@@ -196,3 +196,28 @@ CREATE TABLE IF NOT EXISTS student_mark (
 
 CREATE INDEX IF NOT EXISTS idx_assessment_batch ON assessment(batch_id);
 
+CREATE TABLE IF NOT EXISTS batch_session (
+    session_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_id INTEGER NOT NULL,
+    session_date TEXT NOT NULL,
+    slot_type TEXT NOT NULL,
+    trainer_id INTEGER,
+    original_trainer_id INTEGER,
+    is_substitute INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL CHECK(status IN ('Scheduled', 'Completed', 'Cancelled', 'Trainer Leave')),
+    cancellation_reason TEXT,
+    is_extended INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by TEXT,
+    updated_by TEXT,
+    FOREIGN KEY (batch_id) REFERENCES batch(batch_id) ON DELETE CASCADE,
+    FOREIGN KEY (trainer_id) REFERENCES trainer(trainer_id) ON DELETE SET NULL,
+    FOREIGN KEY (original_trainer_id) REFERENCES trainer(trainer_id) ON DELETE SET NULL,
+    UNIQUE (batch_id, session_date)
+);
+
+CREATE INDEX IF NOT EXISTS idx_batch_session_batch ON batch_session(batch_id);
+CREATE INDEX IF NOT EXISTS idx_batch_session_date ON batch_session(session_date);
+CREATE INDEX IF NOT EXISTS idx_batch_session_trainer ON batch_session(trainer_id);
+

@@ -30,11 +30,14 @@ class TestBatchManagement(unittest.TestCase):
     def setUp(self):
         # Clear database tables before each test
         conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "batch_planner.db"))
+        conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("DELETE FROM batch")
+        conn.execute("DELETE FROM Course")
         conn.execute("DELETE FROM trainer_availablity")
         conn.execute("DELETE FROM calendar_event")
         conn.execute("DELETE FROM trainer")
         conn.execute("DELETE FROM student")
+        conn.execute("DELETE FROM batch_session")
         conn.commit()
         conn.close()
 
@@ -421,6 +424,99 @@ class TestBatchManagement(unittest.TestCase):
                 student_ids=[s1] 
             )
         self.assertIn("is already enrolled in 'Python Automation Batch' during that time", str(ctx3.exception))
+
+    def test_07_trainer_leave_and_substitution_extension(self):
+        """Test daily session generation, auto-substitution, cancellation, and extension on trainer leave."""
+        # 1. Create course and main trainer
+        course_id = self._get_or_create_active_course("Test Substitution Course", "React Node Python", duration_hours=6)
+        trainer_id = self._create_test_trainer("Main Trainer", "main@test.com", "9999999999", "React Node Python")
+        
+        # 2. Create batch (Weekday batch: daily hours = 2.0, so 6 hours = 3 sessions)
+        res = self.batch_service.create_batch(
+            batch_code="BTH-SUB-TEST",
+            batch_name="React Node Batch",
+            course_id=course_id,
+            trainer_id=trainer_id,
+            start_date="2026-10-05",  # Monday
+            end_date="2026-10-07",    # Wednesday
+            slot_type="Weekday Morning (9:30 AM - 11:30 AM)",
+            mode="Offline",
+            max_capacity=10
+        )
+        self.assertTrue(res["success"])
+        batch_id = res["batch_id"]
+        
+        # Verify 3 sessions generated
+        sessions = self.batch_model.get_batch_sessions(batch_id)
+        self.assertEqual(len(sessions), 3)
+        self.assertEqual(sessions[0]["session_date"], "2026-10-05")
+        self.assertEqual(sessions[1]["session_date"], "2026-10-06")
+        self.assertEqual(sessions[2]["session_date"], "2026-10-07")
+        
+        # 3. Put Main Trainer on leave on 2026-10-06
+        from services.trainer_service import create_trainer_availability
+        success, msg = create_trainer_availability(
+            trainer_id=trainer_id,
+            date_str="2026-10-06",
+            status=0,
+            availability_type="Unavailable",
+            duration_type="Full Day",
+            time_slot=None,
+            start_time=None,
+            end_time=None,
+            description="Personal leave"
+        )
+        self.assertTrue(success)
+        
+        # 4. Trigger checking (since no substitute is available, it should cancel 2026-10-06 and extend the batch to 2026-10-08)
+        self.batch_service.check_and_update_batch_schedules(batch_id)
+        
+        # Retrieve updated sessions and batch
+        updated_sessions = self.batch_model.get_batch_sessions(batch_id)
+        updated_batch = self.batch_model.get_batch_by_id(batch_id)
+        
+        # Verify:
+        # - The session on 2026-10-06 is marked as Trainer Leave
+        s2 = next(s for s in updated_sessions if s["session_date"] == "2026-10-06")
+        self.assertEqual(s2["status"], "Trainer Leave")
+        self.assertIn("Primary trainer on leave", s2["cancellation_reason"])
+        
+        # - There is a new 4th session scheduled on 2026-10-08 (Thursday)
+        self.assertEqual(len(updated_sessions), 4)
+        s4 = next(s for s in updated_sessions if s["session_date"] == "2026-10-08")
+        self.assertEqual(s4["status"], "Scheduled")
+        self.assertEqual(s4["is_extended"], 1)
+        
+        # - The batch end_date is updated in batch table to 2026-10-08
+        self.assertEqual(updated_batch["end_date"], "2026-10-08")
+        
+        # 5. Create a qualified substitute trainer
+        sub_trainer_id = self._create_test_trainer("Sub Trainer", "sub@test.com", "8888888888", "React Node Python")
+        
+        # 6. Put Main Trainer on leave on 2026-10-07 (Wednesday)
+        success2, msg2 = create_trainer_availability(
+            trainer_id=trainer_id,
+            date_str="2026-10-07",
+            status=0,
+            availability_type="Unavailable",
+            duration_type="Full Day",
+            time_slot=None,
+            start_time=None,
+            end_time=None,
+            description="Sick leave"
+        )
+        self.assertTrue(success2)
+        
+        # 7. Trigger checking again (should auto-assign Sub Trainer for 2026-10-07 without extending the batch again)
+        self.batch_service.check_and_update_batch_schedules(batch_id)
+        
+        # Verify:
+        # - The session on 2026-10-07 is Scheduled with trainer_id = sub_trainer_id
+        latest_sessions = self.batch_model.get_batch_sessions(batch_id)
+        s3 = next(s for s in latest_sessions if s["session_date"] == "2026-10-07")
+        self.assertEqual(s3["status"], "Scheduled")
+        self.assertEqual(s3["trainer_id"], sub_trainer_id)
+        self.assertEqual(s3["is_substitute"], 1)
 
 
 if __name__ == "__main__":

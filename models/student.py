@@ -68,6 +68,14 @@ class StudentModel:
         conn = get_connection()
         try:
             cursor = conn.cursor()
+            # Fetch all batch assignments for this student before deletion
+            cursor.execute("SELECT DISTINCT batch_id FROM student_register WHERE student_id = ? AND batch_id IS NOT NULL", (student_id,))
+            batch_ids = [row[0] for row in cursor.fetchall()]
+            
+            # Decrement enrolled_count for those batches
+            for b_id in batch_ids:
+                cursor.execute("UPDATE batch SET enrolled_count = MAX(0, enrolled_count - 1) WHERE batch_id = ?", (b_id,))
+                
             cursor.execute('DELETE FROM student WHERE student_id = ?', (student_id,))
             conn.commit()
             return cursor.rowcount > 0

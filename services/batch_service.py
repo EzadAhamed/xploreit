@@ -349,6 +349,93 @@ class BatchService:
             created_by=created_by
         )
 
+        # Generate and save batch sessions
+        try:
+            start_date_obj = datetime.datetime.strptime(start_date, "%Y-%m-%d").date()
+        except ValueError:
+            raise ValueError("Invalid start date format. Expected YYYY-MM-DD.")
+
+        # Determine daily hours & weekend flag
+        if "Weekend" in slot_type:
+            daily_hours = 6.0
+            is_weekend_slot = True
+        else:
+            daily_hours = 2.0
+            is_weekend_slot = False
+
+        total_sessions = math.ceil(course.get("duration_hours", 40) / daily_hours)
+        
+        # Fetch public holidays to skip
+        holidays = set()
+        try:
+            events = get_all_calendar_events()
+            for ev in events:
+                if dict(ev).get("event_type") == "Public Holiday":
+                    holidays.add(dict(ev).get("date"))
+        except Exception:
+            pass
+
+        current_date = start_date_obj
+        sessions_counted = 0
+        max_days = 365 * 2
+        days_iterated = 0
+
+        while sessions_counted < total_sessions and days_iterated < max_days:
+            weekday = current_date.weekday()
+            date_str = current_date.strftime("%Y-%m-%d")
+            is_holiday = date_str in holidays
+
+            is_class_day = False
+            if is_weekend_slot:
+                if weekday in (5, 6) and not is_holiday:
+                    is_class_day = True
+            else:
+                if weekday < 5 and not is_holiday:
+                    is_class_day = True
+
+            if is_class_day:
+                today_str = datetime.date.today().isoformat()
+                session_status = "Completed" if date_str < today_str else "Scheduled"
+                self.batch_model.create_batch_session(
+                    batch_id=new_id,
+                    session_date=date_str,
+                    slot_type=slot_type,
+                    trainer_id=clean_trainer_id,
+                    original_trainer_id=clean_trainer_id,
+                    is_substitute=0,
+                    status=session_status,
+                    cancellation_reason=None,
+                    is_extended=0,
+                    created_by=created_by or "Admin"
+                )
+                sessions_counted += 1
+
+            if sessions_counted < total_sessions:
+                current_date += datetime.timedelta(days=1)
+            days_iterated += 1
+
+        # The end_date might need adjusting based on actual last session date
+        calculated_end_date = current_date.strftime("%Y-%m-%d")
+        if calculated_end_date != end_date:
+            # Update database record with the correct end_date
+            self.batch_model.update_batch(
+                batch_id=new_id,
+                batch_name=batch_name.strip(),
+                course_id=course_id,
+                trainer_id=clean_trainer_id,
+                start_date=start_date,
+                end_date=calculated_end_date,
+                slot_type=slot_type,
+                start_time=start_time,
+                end_time=end_time,
+                mode=mode,
+                location=location.strip() if location else None,
+                max_capacity=max_capacity,
+                status=status,
+                description=description.strip() if description else None,
+                updated_by=created_by
+            )
+
         if parsed_student_ids:
             self.batch_model.assign_students_to_batch(new_id, parsed_student_ids, course_id)
 
@@ -543,6 +630,119 @@ class BatchService:
         if not success:
             raise ValueError("Failed to update batch details.")
 
+        # Regenerate scheduled sessions if start_date, slot_type, course_id, or trainer_id changed
+        if (existing.get("start_date") != start_date or 
+            existing.get("slot_type") != slot_type or 
+            existing.get("course_id") != course_id or 
+            existing.get("trainer_id") != clean_trainer_id):
+            
+            # Fetch all existing sessions
+            all_sessions = self.batch_model.get_batch_sessions(batch_id)
+            
+            # Keep historical/non-Scheduled sessions
+            past_sessions = [s for s in all_sessions if s["status"] != "Scheduled"]
+            past_count = len(past_sessions)
+            
+            # Delete all Scheduled sessions
+            self.batch_model.delete_future_scheduled_sessions(batch_id, "1970-01-01")
+            
+            # Determine daily hours & weekend flag
+            if "Weekend" in slot_type:
+                daily_hours = 6.0
+                is_weekend_slot = True
+            else:
+                daily_hours = 2.0
+                is_weekend_slot = False
+
+            total_sessions = math.ceil(course.get("duration_hours", 40) / daily_hours)
+            remaining_sessions = max(0, total_sessions - past_count)
+            
+            # Fetch public holidays to skip
+            holidays = set()
+            try:
+                events = get_all_calendar_events()
+                for ev in events:
+                    if dict(ev).get("event_type") == "Public Holiday":
+                        holidays.add(dict(ev).get("date"))
+            except Exception:
+                pass
+                
+            # Determine where to start scheduling the remaining sessions
+            latest_past_date = None
+            if past_sessions:
+                try:
+                    latest_past_date = max(datetime.datetime.strptime(s["session_date"], "%Y-%m-%d").date() for s in past_sessions)
+                except Exception:
+                    pass
+            
+            sched_start = s_date
+            if latest_past_date and latest_past_date >= sched_start:
+                sched_start = latest_past_date + datetime.timedelta(days=1)
+                
+            current_date = sched_start
+            sessions_counted = 0
+            max_days = 365 * 2
+            days_iterated = 0
+            
+            last_date_str = end_date
+            
+            while sessions_counted < remaining_sessions and days_iterated < max_days:
+                weekday = current_date.weekday()
+                date_str = current_date.strftime("%Y-%m-%d")
+                is_holiday = date_str in holidays
+
+                is_class_day = False
+                if is_weekend_slot:
+                    if weekday in (5, 6) and not is_holiday:
+                        is_class_day = True
+                else:
+                    if weekday < 5 and not is_holiday:
+                        is_class_day = True
+
+                if is_class_day:
+                    today_str = datetime.date.today().isoformat()
+                    session_status = "Completed" if date_str < today_str else "Scheduled"
+                    self.batch_model.create_batch_session(
+                        batch_id=batch_id,
+                        session_date=date_str,
+                        slot_type=slot_type,
+                        trainer_id=clean_trainer_id,
+                        original_trainer_id=clean_trainer_id,
+                        is_substitute=0,
+                        status=session_status,
+                        cancellation_reason=None,
+                        is_extended=0,
+                        created_by=updated_by or "Admin"
+                    )
+                    sessions_counted += 1
+                    last_date_str = date_str
+
+                if sessions_counted < remaining_sessions:
+                    current_date += datetime.timedelta(days=1)
+                days_iterated += 1
+                
+            if not remaining_sessions and past_sessions:
+                last_date_str = latest_past_date.strftime("%Y-%m-%d")
+                
+            # Update the batch table end_date
+            self.batch_model.update_batch(
+                batch_id=batch_id,
+                batch_name=batch_name.strip(),
+                course_id=course_id,
+                trainer_id=clean_trainer_id,
+                start_date=start_date,
+                end_date=last_date_str,
+                slot_type=slot_type,
+                start_time=start_time,
+                end_time=end_time,
+                mode=mode,
+                location=location.strip() if location else None,
+                max_capacity=max_capacity,
+                status=status,
+                description=description.strip() if description else None,
+                updated_by=updated_by
+            )
+
         # Sync Student associations
         self.batch_model.clear_batch_association(batch_id, exclude_student_ids=parsed_student_ids)
         if parsed_student_ids:
@@ -616,4 +816,330 @@ class BatchService:
         Returns calculated batch operational metrics.
         """
         return self.batch_model.get_statistics()
+
+    def check_and_update_batch_schedules(self, batch_id):
+        """
+        Verify the assigned trainer's availability for all Scheduled sessions of the batch.
+        If unavailable, attempt auto-substitution. If no substitute is available, cancel
+        the session and extend the batch end date by one working day.
+        """
+        from services.trainer_service import determine_trainer_availability, get_all_trainers
+        
+        batch = self.get_batch_by_id(batch_id)
+        if not batch:
+            return
+            
+        course_id = batch["course_id"]
+        course = self.course_model.get_course_by_id(course_id)
+        course_stack = course.get("technology_stack", "") if course else ""
+        
+        # We loop until all scheduled sessions are processed.
+        # Note: Cancellations will append new sessions, which are checked sequentially.
+        processed_session_dates = set()
+        
+        # Loop limit to prevent infinite loops in edge cases
+        max_iterations = 100
+        iteration = 0
+        
+        while iteration < max_iterations:
+            iteration += 1
+            sessions = self.batch_model.get_batch_sessions(batch_id)
+            scheduled_sessions = [s for s in sessions if s["status"] == "Scheduled"]
+            
+            # Find the first scheduled session that hasn't been checked in this loop execution
+            target_session = None
+            for s in scheduled_sessions:
+                if s["session_date"] not in processed_session_dates:
+                    target_session = s
+                    break
+                    
+            if not target_session:
+                break
+                
+            session_date = target_session["session_date"]
+            processed_session_dates.add(session_date)
+            
+            # Use original trainer as default to re-verify availability
+            trainer_id_to_check = target_session["original_trainer_id"]
+            
+            # 1. Verify availability of the original trainer
+            status_val, avail_type, desc, _, _, _, _ = determine_trainer_availability(trainer_id_to_check, session_date)
+            
+            if status_val == 1:
+                # Original trainer is available!
+                # If they were substituted, reset them back to the original trainer
+                if target_session["is_substitute"] == 1:
+                    self.batch_model.update_batch_session(
+                        session_id=target_session["session_id"],
+                        trainer_id=trainer_id_to_check,
+                        is_substitute=0,
+                        status="Scheduled",
+                        cancellation_reason=None,
+                        updated_by="SystemAuto"
+                    )
+                continue
+                
+            # Original trainer is unavailable (on leave or holiday/weekend override)!
+            # Let's search for a substitute trainer
+            eligible_subs = self.get_eligible_substitutes(batch_id, session_date, target_session["slot_type"])
+            
+            if eligible_subs:
+                # Sort eligible substitutes:
+                # 1. Least workload (number of active batches)
+                # 2. Most experience (descending)
+                eligible_subs.sort(key=lambda t: (
+                    self.batch_model.get_active_batches_count_for_trainer(t["trainer_id"]),
+                    -t.get("experience", 0)
+                ))
+                
+                best_sub = eligible_subs[0]
+                self.batch_model.update_batch_session(
+                    session_id=target_session["session_id"],
+                    trainer_id=best_sub["trainer_id"],
+                    is_substitute=1,
+                    status="Scheduled",
+                    cancellation_reason=None,
+                    updated_by="SystemAuto"
+                )
+            else:
+                # No substitute available! Mark as cancelled / Trainer Leave
+                self.batch_model.update_batch_session(
+                    session_id=target_session["session_id"],
+                    trainer_id=None,
+                    is_substitute=0,
+                    status="Trainer Leave",
+                    cancellation_reason=f"Primary trainer on leave ({avail_type}: {desc}) and no eligible substitute found.",
+                    updated_by="SystemAuto"
+                )
+                # Proactively extend the batch
+                self.extend_batch_by_one_day(batch_id)
+
+    def get_eligible_substitutes(self, batch_id, session_date, slot_type):
+        """
+        Returns a list of active trainers qualified to teach the course of the batch,
+        who are available on the session_date and slot_type, and have no conflicts.
+        """
+        from services.trainer_service import determine_trainer_availability, get_all_trainers
+        
+        batch = self.batch_model.get_batch_by_id(batch_id)
+        if not batch:
+            return []
+            
+        course_id = batch["course_id"]
+        course = self.course_model.get_course_by_id(course_id)
+        if not course:
+            return []
+            
+        course_stack = course.get("technology_stack", "")
+        all_trainers = get_all_trainers()
+        
+        eligible_subs = []
+        for t in all_trainers:
+            # 1. Must be Active
+            if t.get("status") != "Active":
+                continue
+                
+            # 2. Must not be the original trainer of the batch
+            if t["trainer_id"] == batch["trainer_id"]:
+                continue
+                
+            # 3. Must be qualified (skills align with course tech stack)
+            if not self._check_trainer_skill_alignment(t.get("skills"), course_stack):
+                continue
+                
+            # 4. Must be available on that day (availability_status == 1)
+            t_status_val, _, _, _, _, _, _ = determine_trainer_availability(t["trainer_id"], session_date)
+            if t_status_val != 1:
+                continue
+                
+            # 5. Must not have conflicting sessions (no session scheduled in the same slot on the same day)
+            conflict = self.batch_model.check_trainer_session_conflict(t["trainer_id"], session_date, slot_type, exclude_batch_id=batch_id)
+            if conflict:
+                continue
+                
+            eligible_subs.append(dict(t))
+            
+        return eligible_subs
+
+    def extend_batch_by_one_day(self, batch_id):
+        """
+        Extend the batch by one class day. Finds the next working day after
+        the current last session date and inserts a new Scheduled session.
+        """
+        batch = self.batch_model.get_batch_by_id(batch_id)
+        if not batch:
+            return
+            
+        sessions = self.batch_model.get_batch_sessions(batch_id)
+        if not sessions:
+            return
+            
+        # Find the latest session date
+        max_date = max(datetime.datetime.strptime(s["session_date"], "%Y-%m-%d").date() for s in sessions)
+        
+        # Retrieve public holidays
+        holidays = set()
+        try:
+            events = get_all_calendar_events()
+            for ev in events:
+                if dict(ev).get("event_type") == "Public Holiday":
+                    holidays.add(dict(ev).get("date"))
+        except Exception:
+            pass
+            
+        slot_type = batch["slot_type"]
+        if "Weekend" in slot_type:
+            is_weekend_slot = True
+        else:
+            is_weekend_slot = False
+            
+        # Search for the next available class day
+        next_date = max_date + datetime.timedelta(days=1)
+        found = False
+        max_search_days = 365
+        search_days = 0
+        
+        while not found and search_days < max_search_days:
+            weekday = next_date.weekday()
+            date_str = next_date.strftime("%Y-%m-%d")
+            is_holiday = date_str in holidays
+            
+            is_class_day = False
+            if is_weekend_slot:
+                if weekday in (5, 6) and not is_holiday:
+                    is_class_day = True
+            else:
+                if weekday < 5 and not is_holiday:
+                    is_class_day = True
+                    
+            if is_class_day:
+                found = True
+            else:
+                next_date += datetime.timedelta(days=1)
+            search_days += 1
+            
+        if found:
+            new_date_str = next_date.strftime("%Y-%m-%d")
+            # Create extended session
+            self.batch_model.create_batch_session(
+                batch_id=batch_id,
+                session_date=new_date_str,
+                slot_type=slot_type,
+                trainer_id=batch["trainer_id"],
+                original_trainer_id=batch["trainer_id"],
+                is_substitute=0,
+                status="Scheduled",
+                cancellation_reason=None,
+                is_extended=1,
+                created_by="SystemAuto"
+            )
+            
+            # Recalculate end date in batch table
+            # Fetch sessions again to find the latest
+            all_sessions = self.batch_model.get_batch_sessions(batch_id)
+            latest_date_str = max(s["session_date"] for s in all_sessions)
+            
+            self.batch_model.update_batch(
+                batch_id=batch_id,
+                batch_name=batch["batch_name"],
+                course_id=batch["course_id"],
+                trainer_id=batch["trainer_id"],
+                start_date=batch["start_date"],
+                end_date=latest_date_str,
+                slot_type=slot_type,
+                start_time=batch["start_time"],
+                end_time=batch["end_time"],
+                mode=batch["mode"],
+                location=batch["location"],
+                max_capacity=batch["max_capacity"],
+                status=batch["status"],
+                description=batch["description"],
+                updated_by="SystemAuto"
+            )
+
+    def manual_manage_session(self, batch_id, session_id, action, trainer_id=None, reason=None, updated_by="Admin"):
+        """
+        Manually adjust a specific batch session.
+        Actions:
+          - 'assign_substitute': Force assign trainer_id as a substitute.
+          - 'cancel_session': Cancel the session (triggers batch extension).
+          - 'reset_original': Reset the session back to the original trainer.
+        """
+        sessions = self.batch_model.get_batch_sessions(batch_id)
+        target_session = next((s for s in sessions if s["session_id"] == session_id), None)
+        if not target_session:
+            raise ValueError("Session not found.")
+            
+        if target_session["status"] == "Completed":
+            raise ValueError("Completed sessions cannot be modified.")
+            
+        original_trainer = target_session["original_trainer_id"]
+        
+        if action == "assign_substitute":
+            if not trainer_id:
+                raise ValueError("Trainer ID is required for substitution.")
+            trainer_id = int(trainer_id)
+            if trainer_id == original_trainer:
+                # If they select the original trainer, it's a reset
+                action = "reset_original"
+            else:
+                from services.trainer_service import get_trainer_by_id
+                t_row = get_trainer_by_id(trainer_id)
+                if not t_row:
+                    raise ValueError("Trainer does not exist.")
+                t_dict = dict(t_row)
+                if t_dict.get("status") != "Active":
+                    raise ValueError("Substitute trainer must be Active.")
+                
+                # Check skill alignment
+                batch = self.batch_model.get_batch_by_id(batch_id)
+                course = self.course_model.get_course_by_id(batch["course_id"])
+                if not self._check_trainer_skill_alignment(t_dict.get("skills"), course.get("technology_stack")):
+                    raise ValueError("Trainer skills do not align with this course.")
+                
+                # Verify no session conflict for that trainer
+                conflict = self.batch_model.check_trainer_session_conflict(trainer_id, target_session["session_date"], target_session["slot_type"], exclude_batch_id=batch_id)
+                if conflict:
+                    raise ValueError(f"Trainer is already assigned to batch '{conflict['batch_name']}' in this slot.")
+                    
+                self.batch_model.update_batch_session(
+                    session_id=session_id,
+                    trainer_id=trainer_id,
+                    is_substitute=1,
+                    status="Scheduled",
+                    cancellation_reason=None,
+                    updated_by=updated_by
+                )
+                
+        if action == "reset_original":
+            self.batch_model.update_batch_session(
+                session_id=session_id,
+                trainer_id=original_trainer,
+                is_substitute=0,
+                status="Scheduled",
+                cancellation_reason=None,
+                updated_by=updated_by
+            )
+            
+        elif action == "cancel_session":
+            self.batch_model.update_batch_session(
+                session_id=session_id,
+                trainer_id=None,
+                is_substitute=0,
+                status="Trainer Leave",
+                cancellation_reason=reason or "Manually cancelled by Admin.",
+                updated_by=updated_by
+            )
+            # Extend batch
+            self.extend_batch_by_one_day(batch_id)
+            
+        return {"success": True, "message": f"Session updated successfully via '{action}'."}
+
+    def get_batch_sessions_with_availability(self, batch_id):
+        """
+        Runs check_and_update_batch_schedules and returns all sessions.
+        """
+        self.check_and_update_batch_schedules(batch_id)
+        return self.batch_model.get_batch_sessions(batch_id)
+
 

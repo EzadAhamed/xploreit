@@ -10,6 +10,9 @@ from routes.assessment_routes import assessment_bp
 from services.trainer_service import get_trainer_statistics, get_all_trainers
 from services.course_service import CourseService
 from services.batch_service import BatchService
+from database.db import initialize_database
+
+initialize_database()
 
 app = Flask(__name__)
 
