@@ -4,6 +4,9 @@ from routes.course_routes import course_bp
 from routes.attendance_routes import attendance_bp
 from routes.batch_routes import batch_bp
 from routes.student_routes import student_bp
+from routes.student_attendance_routes import student_attendance_bp
+from routes.review_routes import review_bp
+from routes.assessment_routes import assessment_bp
 from services.trainer_service import get_trainer_statistics, get_all_trainers
 from services.course_service import CourseService
 from services.batch_service import BatchService
@@ -18,6 +21,9 @@ app.register_blueprint(course_bp)
 app.register_blueprint(attendance_bp)
 app.register_blueprint(batch_bp)
 app.register_blueprint(student_bp)
+app.register_blueprint(student_attendance_bp)
+app.register_blueprint(review_bp)
+app.register_blueprint(assessment_bp)
 
 course_service = CourseService()
 from services.student_service import StudentService

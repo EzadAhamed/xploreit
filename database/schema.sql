@@ -125,3 +125,74 @@ CREATE TABLE IF NOT EXISTS student_register (
     FOREIGN KEY (course_id) REFERENCES Course(id) ON DELETE CASCADE,
     FOREIGN KEY (batch_id) REFERENCES batch(batch_id) ON DELETE SET NULL
 );
+
+CREATE TABLE IF NOT EXISTS student_attendance (
+    attendance_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL,
+    batch_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('Present', 'Absent', 'Late', 'Excused')),
+    remarks TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by TEXT DEFAULT 'Admin',
+    updated_by TEXT DEFAULT 'Admin',
+    FOREIGN KEY (student_id) REFERENCES student(student_id) ON DELETE CASCADE,
+    FOREIGN KEY (batch_id) REFERENCES batch(batch_id) ON DELETE CASCADE,
+    UNIQUE(student_id, batch_id, date)
+);
+
+CREATE INDEX IF NOT EXISTS idx_attendance_batch_date ON student_attendance(batch_id, date);
+
+CREATE TABLE IF NOT EXISTS review (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_id INTEGER NOT NULL,
+    student_id INTEGER,
+    trainer_id INTEGER,
+    reviewer_type TEXT NOT NULL CHECK(reviewer_type IN ('Student', 'Trainer', 'Admin')),
+    review_target TEXT NOT NULL CHECK(review_target IN ('Student', 'Trainer', 'Batch')),
+    rating INTEGER NOT NULL CHECK(rating >= 1 AND rating <= 5),
+    feedback TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by TEXT DEFAULT 'Admin',
+    updated_by TEXT DEFAULT 'Admin',
+    FOREIGN KEY (batch_id) REFERENCES batch(batch_id) ON DELETE CASCADE,
+    FOREIGN KEY (student_id) REFERENCES student(student_id) ON DELETE CASCADE,
+    FOREIGN KEY (trainer_id) REFERENCES trainer(trainer_id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_review_batch_target ON review(batch_id, review_target);
+CREATE INDEX IF NOT EXISTS idx_review_student ON review(student_id);
+
+CREATE TABLE IF NOT EXISTS assessment (
+    assessment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    max_marks INTEGER NOT NULL CHECK(max_marks > 0),
+    assessment_date TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by TEXT DEFAULT 'Admin',
+    updated_by TEXT DEFAULT 'Admin',
+    FOREIGN KEY (batch_id) REFERENCES batch(batch_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS student_mark (
+    mark_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    assessment_id INTEGER NOT NULL,
+    student_id INTEGER NOT NULL,
+    marks_obtained REAL NOT NULL CHECK(marks_obtained >= 0.0),
+    remarks TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by TEXT DEFAULT 'Admin',
+    updated_by TEXT DEFAULT 'Admin',
+    FOREIGN KEY (assessment_id) REFERENCES assessment(assessment_id) ON DELETE CASCADE,
+    FOREIGN KEY (student_id) REFERENCES student(student_id) ON DELETE CASCADE,
+    UNIQUE(assessment_id, student_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_assessment_batch ON assessment(batch_id);
+

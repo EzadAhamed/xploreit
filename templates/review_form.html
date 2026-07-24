@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+
+{% block title %}Add Review{% endblock %}
+
+{% block content %}
+<style>
+    .form-container {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 2.5rem;
+        max-width: 650px;
+        margin: 0 auto;
+    }
+    .form-header {
+        margin-bottom: 2rem;
+    }
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-bottom: 1.25rem;
+    }
+    .input-control {
+        background: var(--bg-color);
+        border: 1px solid var(--border);
+        color: var(--text-main);
+        padding: 0.75rem 1rem;
+        border-radius: 6px;
+        font-family: inherit;
+        font-size: 1rem;
+        outline: none;
+        transition: border-color 0.2s;
+    }
+    .input-control:focus {
+        border-color: var(--primary);
+    }
+    .star-rating-container {
+        display: flex;
+        gap: 0.5rem;
+        flex-direction: row-reverse;
+        justify-content: flex-end;
+        margin-top: 0.25rem;
+    }
+    .star-rating-container input[type="radio"] {
+        display: none;
+    }
+    .star-rating-container label {
+        font-size: 2rem;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: color 0.15s;
+        margin: 0;
+    }
+    .star-rating-container input[type="radio"]:checked ~ label {
+        color: #f59e0b;
+    }
+    .star-rating-container label:hover,
+    .star-rating-container label:hover ~ label {
+        color: #fbbf24;
+    }
+    .btn {
+        padding: 0.75rem 1.5rem;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-family: inherit;
+        font-size: 1rem;
+    }
+    .btn-primary {
+        background: var(--primary);
+        color: white;
+    }
+    .btn-primary:hover {
+        background: var(--primary-hover);
+    }
+    .btn-outline {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text-main);
+    }
+    .btn-outline:hover {
+        background: var(--surface-hover);
+    }
+    .conditional-group {
+        display: none;
+    }
+</style>
+
+<div class="form-container">
+    <div class="form-header">
+        <h1 style="font-size: 2rem; font-weight: 700; background: linear-gradient(90deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.25rem;">Submit Feedback</h1>
+        <p style="color: var(--text-muted);">Please fill out the form below to record a quality review or feedback.</p>
+    </div>
+
+    <form action="{{ url_for('review_bp.create_review') }}" method="POST" style="max-width: 100%; gap: 0;">
+        
+        <div class="form-group">
+            <label for="reviewer_type">I am a...</label>
+            <select name="reviewer_type" id="reviewer_type" class="input-control" required onchange="toggleFormFields()">
+                <option value="Student" {% if review and review.reviewer_type == 'Student' %}selected{% endif %}>Student</option>
+                <option value="Trainer" {% if review and review.reviewer_type == 'Trainer' %}selected{% endif %}>Trainer</option>
+                <option value="Admin" {% if review and review.reviewer_type == 'Admin' %}selected{% endif %}>Admin</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="review_target">Target of Review</label>
+            <select name="review_target" id="review_target" class="input-control" required onchange="toggleFormFields()">
+                <option value="Batch" {% if review and review.review_target == 'Batch' %}selected{% endif %}>Batch</option>
+                <option value="Trainer" {% if review and review.review_target == 'Trainer' %}selected{% endif %}>Trainer</option>
+                <option value="Student" {% if review and review.review_target == 'Student' %}selected{% endif %}>Student</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="batch_id">Select Batch</label>
+            <select name="batch_id" id="batch_id" class="input-control" required>
+                <option value="">-- Choose Batch --</option>
+                {% for b in batches %}
+                <option value="{{ b.batch_id }}" {% if review and review.batch_id|string == b.batch_id|string %}selected{% endif %}>{{ b.batch_name }} ({{ b.batch_code }})</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Conditional Student Selector -->
+        <div class="form-group conditional-group" id="student-group">
+            <label for="student_id">Select Student</label>
+            <select name="student_id" id="student_id" class="input-control">
+                <option value="">-- Choose Student --</option>
+                {% for s in students %}
+                <option value="{{ s.student_id }}" {% if review and review.student_id|string == s.student_id|string %}selected{% endif %}>{{ s.full_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Conditional Trainer Selector -->
+        <div class="form-group conditional-group" id="trainer-group">
+            <label for="trainer_id">Select Trainer</label>
+            <select name="trainer_id" id="trainer_id" class="input-control">
+                <option value="">-- Choose Trainer --</option>
+                {% for t in trainers %}
+                <option value="{{ t.trainer_id }}" {% if review and review.trainer_id|string == t.trainer_id|string %}selected{% endif %}>{{ t.full_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Rating</label>
+            <div class="star-rating-container">
+                <input type="radio" id="star5" name="rating" value="5" {% if review and review.rating|string == '5' %}checked{% endif %} required>
+                <label for="star5" title="5 stars">★</label>
+                <input type="radio" id="star4" name="rating" value="4" {% if review and review.rating|string == '4' %}checked{% endif %}>
+                <label for="star4" title="4 stars">★</label>
+                <input type="radio" id="star3" name="rating" value="3" {% if review and review.rating|string == '3' %}checked{% endif %}>
+                <label for="star3" title="3 stars">★</label>
+                <input type="radio" id="star2" name="rating" value="2" {% if review and review.rating|string == '2' %}checked{% endif %}>
+                <label for="star2" title="2 stars">★</label>
+                <input type="radio" id="star1" name="rating" value="1" {% if review and review.rating|string == '1' %}checked{% endif %}>
+                <label for="star1" title="1 star">★</label>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="feedback">Feedback Comments</label>
+            <textarea name="feedback" id="feedback" rows="4" class="input-control" placeholder="Describe your review details here (minimum 5 characters)..." required>{{ review.feedback if review else '' }}</textarea>
+        </div>
+
+        <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2rem;">
+            <a href="{{ url_for('review_bp.list_reviews') }}" class="btn btn-outline">Cancel</a>
+            <button type="submit" class="btn btn-primary">Submit Review</button>
+        </div>
+    </form>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function toggleFormFields() {
+        const reviewerType = document.getElementById('reviewer_type').value;
+        const reviewTarget = document.getElementById('review_target').value;
+
+        const studentGroup = document.getElementById('student-group');
+        const trainerGroup = document.getElementById('trainer-group');
+
+        const studentIdSelect = document.getElementById('student_id');
+        const trainerIdSelect = document.getElementById('trainer_id');
+
+        // Reset display
+        studentGroup.style.display = 'none';
+        trainerGroup.style.display = 'none';
+        studentIdSelect.removeAttribute('required');
+        trainerIdSelect.removeAttribute('required');
+
+        // If reviewer is Student, we must capture student_id
+        if (reviewerType === 'Student') {
+            studentGroup.style.display = 'flex';
+            studentIdSelect.setAttribute('required', 'required');
+        }
+
+        // If reviewer is Trainer, we must capture trainer_id
+        if (reviewerType === 'Trainer') {
+            trainerGroup.style.display = 'flex';
+            trainerIdSelect.setAttribute('required', 'required');
+        }
+
+        // If review target is Student (and reviewer is not Student), let student_id selection show up
+        if (reviewTarget === 'Student' && reviewerType !== 'Student') {
+            studentGroup.style.display = 'flex';
+            studentIdSelect.setAttribute('required', 'required');
+        }
+
+        // If review target is Trainer (and reviewer is not Trainer), let trainer_id selection show up
+        if (reviewTarget === 'Trainer' && reviewerType !== 'Trainer') {
+            trainerGroup.style.display = 'flex';
+            trainerIdSelect.setAttribute('required', 'required');
+        }
+    }
+
+    // Initialize toggle states
+    document.addEventListener('DOMContentLoaded', toggleFormFields);
+</script>
+{% endblock %}

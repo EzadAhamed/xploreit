@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+
+{% block title %}Attendance Report - {{ report.batch_name }}{% endblock %}
+
+{% block content %}
+<style>
+    .report-header {
+        margin-bottom: 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2.5rem;
+    }
+    .stat-card {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.5rem;
+    }
+    .stat-card .label {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        margin-bottom: 0.5rem;
+        display: block;
+    }
+    .stat-card .value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--text-main);
+    }
+    .table-container {
+        background: var(--surface-color);
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        overflow-x: auto;
+    }
+    .data-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+    .data-table th, .data-table td {
+        padding: 1rem 1.5rem;
+        border-bottom: 1px solid var(--border);
+    }
+    .data-table th {
+        background: rgba(15, 23, 42, 0.4);
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+    }
+    .badge {
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        display: inline-block;
+    }
+    .badge-danger {
+        background: rgba(239, 68, 68, 0.1);
+        color: var(--danger);
+        border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+    .badge-success {
+        background: rgba(16, 185, 129, 0.1);
+        color: var(--success);
+        border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+    .btn {
+        padding: 0.6rem 1.2rem;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .btn-outline {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text-main);
+    }
+    .btn-outline:hover {
+        background: var(--surface-hover);
+    }
+</style>
+
+<div class="report-header">
+    <div>
+        <h1 style="font-size: 2.25rem; font-weight: 700; background: linear-gradient(90deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Attendance Report</h1>
+        <p style="color: var(--text-muted); margin-top: 0.25rem;">Batch: <strong>{{ report.batch_name }} ({{ report.batch_code }})</strong></p>
+    </div>
+    <div>
+        <a href="{{ url_for('student_attendance_bp.dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <span class="label">Total Sessions Held</span>
+        <span class="value">{{ report.total_sessions }}</span>
+    </div>
+    <div class="stat-card">
+        <span class="label">Class Enrolled Count</span>
+        <span class="value">{{ report.students|length }}</span>
+    </div>
+</div>
+
+<div class="table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Student Name</th>
+                <th>Present</th>
+                <th>Absent</th>
+                <th>Late</th>
+                <th>Excused</th>
+                <th>Attendance Rate</th>
+                <th>Status / Warnings</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in report.students %}
+            <tr>
+                <td style="font-weight: 600; color: #fff;">{{ s.student_name }}</td>
+                <td>{{ s.present_count }}</td>
+                <td style="color: {% if s.absent_count > 0 %}var(--danger){% else %}var(--text-muted){% endif %}; font-weight: {% if s.absent_count > 0 %}600{% else %}normal{% endif %};">{{ s.absent_count }}</td>
+                <td>{{ s.late_count }}</td>
+                <td>{{ s.excused_count }}</td>
+                <td style="font-weight: 700; color: {% if s.attendance_rate < 75.0 %}var(--danger){% else %}var(--success){% endif %};">{{ s.attendance_rate }}%</td>
+                <td>
+                    {% if s.warning %}
+                        {% if s.consecutive_absent_flag %}
+                            <span class="badge badge-danger">Critical: Consecutive Absenteeism</span>
+                        {% else %}
+                            <span class="badge badge-danger">Low Attendance (<75%)</span>
+                        {% endif %}
+                    {% else %}
+                        <span class="badge badge-success">Good Standings</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 3rem;">
+                    No attendance records logged for this batch yet.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

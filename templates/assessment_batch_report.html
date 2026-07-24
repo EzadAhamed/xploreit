@@ -1,0 +1,181 @@
+{% extends 'base.html' %}
+
+{% block title %}Performance Report - {{ report.batch_name }}{% endblock %}
+
+{% block content %}
+<style>
+    .report-header {
+        margin-bottom: 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2.5rem;
+    }
+    .stat-card {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.5rem;
+    }
+    .stat-card .label {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        margin-bottom: 0.5rem;
+        display: block;
+    }
+    .stat-card .value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--text-main);
+    }
+    .table-container {
+        background: var(--surface-color);
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        overflow-x: auto;
+    }
+    .data-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+    .data-table th, .data-table td {
+        padding: 1rem 1.5rem;
+        border-bottom: 1px solid var(--border);
+    }
+    .data-table th {
+        background: rgba(15, 23, 42, 0.4);
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+    }
+    .badge {
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        display: inline-block;
+    }
+    .badge-excellent {
+        background: rgba(16, 185, 129, 0.1);
+        color: var(--success);
+        border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+    .badge-good {
+        background: rgba(59, 130, 246, 0.1);
+        color: var(--primary);
+        border: 1px solid rgba(59, 130, 246, 0.2);
+    }
+    .badge-pass {
+        background: rgba(245, 158, 11, 0.1);
+        color: #f59e0b;
+        border: 1px solid rgba(245, 158, 11, 0.2);
+    }
+    .badge-fail {
+        background: rgba(239, 68, 68, 0.1);
+        color: var(--danger);
+        border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+    .btn {
+        padding: 0.6rem 1.2rem;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .btn-outline {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text-main);
+    }
+    .btn-outline:hover {
+        background: var(--surface-hover);
+    }
+</style>
+
+<div class="report-header">
+    <div>
+        <h1 style="font-size: 2.25rem; font-weight: 700; background: linear-gradient(90deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Batch Performance Report</h1>
+        <p style="color: var(--text-muted); margin-top: 0.25rem;">Batch: <strong>{{ report.batch_name }} ({{ report.batch_code }})</strong></p>
+    </div>
+    <div>
+        <a href="{{ url_for('assessment_bp.list_assessments', batch_id=batch_id) }}" class="btn btn-outline">Back to Assessments</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <span class="label">Total Assessments</span>
+        <span class="value">{{ report.total_assessments }}</span>
+    </div>
+    <div class="stat-card">
+        <span class="label">Class Grade Average</span>
+        <span class="value" style="color: var(--primary);">{{ report.class_average }}%</span>
+    </div>
+    <div class="stat-card">
+        <span class="label">Pass Rate (>= 50%)</span>
+        <span class="value" style="color: var(--success);">{{ report.pass_rate }}%</span>
+    </div>
+</div>
+
+<div class="table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width: 8%;">Rank</th>
+                <th style="width: 32%;">Student Name</th>
+                <th style="width: 15%;">Tests Attended</th>
+                <th style="width: 15%;">Cumulative Percentage</th>
+                <th style="width: 15%;">Relative Percentile</th>
+                <th style="width: 15%;">Performance Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in report.students %}
+            <tr>
+                <td style="font-weight: 700; color: #fff;">#{{ s.rank }}</td>
+                <td style="font-weight: 600; color: #fff;">{{ s.student_name }}</td>
+                <td>{{ s.tests_attended }} / {{ report.total_assessments }}</td>
+                <td style="font-weight: 700; color: var(--primary);">{{ s.percentage }}%</td>
+                <td style="font-weight: 600; color: #a78bfa;">{{ s.percentile }}%</td>
+                <td>
+                    {% if s.grade == 'Excellent' %}
+                        <span class="badge badge-excellent">Excellent</span>
+                    {% elif s.grade == 'Good' %}
+                        <span class="badge badge-good">Good</span>
+                    {% elif s.grade == 'Pass' %}
+                        <span class="badge badge-pass">Pass</span>
+                    {% elif s.grade == 'Fail' %}
+                        <span class="badge badge-fail">Fail</span>
+                    {% else %}
+                        <span class="badge" style="background: rgba(148, 163, 184, 0.1); color: var(--text-muted);">No Grades</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 3rem;">
+                    No student grades have been recorded yet for this batch.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

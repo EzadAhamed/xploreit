@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+
+{% block title %}Enter Grades - {{ assessment.title }}{% endblock %}
+
+{% block content %}
+<style>
+    .marks-header {
+        margin-bottom: 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    .table-container {
+        background: var(--surface-color);
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        overflow-x: auto;
+        margin-bottom: 2rem;
+    }
+    .data-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+    .data-table th, .data-table td {
+        padding: 1rem 1.5rem;
+        border-bottom: 1px solid var(--border);
+    }
+    .data-table th {
+        background: rgba(15, 23, 42, 0.4);
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+    }
+    .input-control {
+        background: var(--bg-color);
+        border: 1px solid var(--border);
+        color: var(--text-main);
+        padding: 0.5rem 0.8rem;
+        border-radius: 6px;
+        font-family: inherit;
+        outline: none;
+        width: 100%;
+        box-sizing: border-box;
+    }
+    .input-control:focus {
+        border-color: var(--primary);
+    }
+    .btn {
+        padding: 0.6rem 1.2rem;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .btn-primary {
+        background: var(--primary);
+        color: white;
+    }
+    .btn-primary:hover {
+        background: var(--primary-hover);
+    }
+    .btn-outline {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text-main);
+    }
+    .btn-outline:hover {
+        background: var(--surface-hover);
+    }
+</style>
+
+<div class="marks-header">
+    <div>
+        <h1 style="font-size: 2rem; font-weight: 700; background: linear-gradient(90deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Enter Grades / Scores</h1>
+        <p style="color: var(--text-muted); margin-top: 0.25rem;">
+            Test: <strong>{{ assessment.title }}</strong> | Max Marks: <strong>{{ assessment.max_marks }}</strong> | Date: <strong>{{ assessment.assessment_date }}</strong>
+        </p>
+    </div>
+    <div>
+        <a href="{{ url_for('assessment_bp.list_assessments', batch_id=assessment.batch_id) }}" class="btn btn-outline">Back to Assessments</a>
+    </div>
+</div>
+
+<form id="marks-form" action="{{ url_for('assessment_bp.enter_marks', assessment_id=assessment.assessment_id) }}" method="POST" onsubmit="return validateScores();" style="max-width: 100%; gap: 1.5rem;">
+    <div class="table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th style="width: 30%;">Student Name</th>
+                    <th style="width: 30%;">Marks Obtained (Max: {{ assessment.max_marks }})</th>
+                    <th style="width: 40%;">Remarks / Grader Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in marking_grid %}
+                <tr>
+                    <td style="font-weight: 600; color: #fff;">{{ row.student_name }}</td>
+                    <td>
+                        <input type="number" step="0.5" min="0" max="{{ assessment.max_marks }}" name="marks[{{ row.student_id }}]" class="input-control score-input" placeholder="Enter score..." value="{{ row.marks_obtained }}" required>
+                    </td>
+                    <td>
+                        <input type="text" name="remarks[{{ row.student_id }}]" class="input-control" placeholder="Optional notes..." value="{{ row.remarks }}">
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="3" style="text-align: center; color: var(--text-muted); padding: 3rem;">
+                        No students enrolled in this batch.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if marking_grid %}
+    <div style="display: flex; gap: 1rem; justify-content: flex-end;">
+        <a href="{{ url_for('assessment_bp.list_assessments', batch_id=assessment.batch_id) }}" class="btn btn-outline">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save Grades</button>
+    </div>
+    {% endif %}
+</form>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function validateScores() {
+        const maxMarks = parseFloat('{{ assessment.max_marks }}');
+        const inputs = document.querySelectorAll('.score-input');
+        
+        for (let input of inputs) {
+            const val = parseFloat(input.value);
+            if (isNaN(val) || val < 0 || val > maxMarks) {
+                alert(`Error: Score must be a positive number and cannot exceed max marks (${maxMarks}).`);
+                input.focus();
+                return false;
+            }
+        }
+        return true;
+    }
+</script>
+{% endblock %}

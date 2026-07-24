@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+
+{% block title %}Reviews & Feedback{% endblock %}
+
+{% block content %}
+<style>
+    .reviews-header {
+        margin-bottom: 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    .stats-container {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    .stat-card {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.5rem;
+        display: flex;
+        flex-direction: column;
+    }
+    .stat-card .label {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        margin-bottom: 0.5rem;
+    }
+    .stat-card .value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--text-main);
+    }
+    .filter-section {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    .filter-form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: flex-end;
+    }
+    .input-control {
+        background: var(--bg-color);
+        border: 1px solid var(--border);
+        color: var(--text-main);
+        padding: 0.6rem 1rem;
+        border-radius: 6px;
+        font-family: inherit;
+        font-size: 1rem;
+        outline: none;
+    }
+    .reviews-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+    }
+    .review-card {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.5rem;
+        position: relative;
+    }
+    .stars {
+        color: #f59e0b;
+        font-size: 1.25rem;
+        margin-bottom: 0.5rem;
+    }
+    .meta-info {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        margin-bottom: 1rem;
+    }
+    .feedback-text {
+        font-size: 1.05rem;
+        line-height: 1.6;
+        color: var(--text-main);
+    }
+    .btn {
+        padding: 0.6rem 1.2rem;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-family: inherit;
+    }
+    .btn-primary {
+        background: var(--primary);
+        color: white;
+    }
+    .btn-primary:hover {
+        background: var(--primary-hover);
+    }
+    .btn-outline {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text-main);
+    }
+    .btn-outline:hover {
+        background: var(--surface-hover);
+    }
+    .btn-danger {
+        background: rgba(239, 68, 68, 0.1);
+        color: var(--danger);
+        padding: 0.4rem 0.8rem;
+        font-size: 0.875rem;
+    }
+    .btn-danger:hover {
+        background: var(--danger);
+        color: white;
+    }
+    .delete-btn-container {
+        position: absolute;
+        top: 1.5rem;
+        right: 1.5rem;
+    }
+</style>
+
+<div class="reviews-header">
+    <div>
+        <h1 style="font-size: 2.25rem; font-weight: 700; background: linear-gradient(90deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Reviews & Feedback</h1>
+        <p style="color: var(--text-muted); margin-top: 0.25rem;">Quality assurance ratings and student/trainer feedback surveys.</p>
+    </div>
+    <div>
+        <a href="{{ url_for('review_bp.create_review') }}" class="btn btn-primary">+ Add New Review</a>
+    </div>
+</div>
+
+<div class="stats-container">
+    <div class="stat-card">
+        <span class="label">Average Quality Rating</span>
+        <span class="value" style="color: #f59e0b;">★ {{ stats.average_rating }} / 5.0</span>
+    </div>
+    <div class="stat-card">
+        <span class="label">Total Feedback Received</span>
+        <span class="value">{{ stats.total_reviews }}</span>
+    </div>
+</div>
+
+<div class="filter-section">
+    <form class="filter-form" action="{{ url_for('review_bp.list_reviews') }}" method="GET" style="max-width: 100%; flex-direction: row;">
+        <div style="display: flex; flex-direction: column; gap: 0.5rem; min-width: 200px;">
+            <label for="batch_id" style="font-weight: 500;">Filter by Batch</label>
+            <select name="batch_id" id="batch_id" class="input-control">
+                <option value="">-- All Batches --</option>
+                {% for b in batches %}
+                <option value="{{ b.batch_id }}" {% if selected_batch == b.batch_id|string %}selected{% endif %}>{{ b.batch_name }} ({{ b.batch_code }})</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.5rem; min-width: 180px;">
+            <label for="target" style="font-weight: 500;">Review Target</label>
+            <select name="target" id="target" class="input-control">
+                <option value="">-- All Targets --</option>
+                <option value="Batch" {% if selected_target == 'Batch' %}selected{% endif %}>Batch</option>
+                <option value="Trainer" {% if selected_target == 'Trainer' %}selected{% endif %}>Trainer</option>
+                <option value="Student" {% if selected_target == 'Student' %}selected{% endif %}>Student</option>
+            </select>
+        </div>
+
+        <button type="submit" class="btn btn-outline" style="height: 42px;">Filter</button>
+        {% if selected_target or selected_batch %}
+        <a href="{{ url_for('review_bp.list_reviews') }}" class="btn btn-outline" style="height: 42px;">Clear</a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="reviews-grid">
+    {% for r in reviews %}
+    <div class="review-card">
+        <div class="stars">
+            {% for i in range(r.rating) %}★{% endfor %}{% for i in range(5 - r.rating) %}☆{% endfor %}
+        </div>
+        <div class="meta-info">
+            Reviewed by <strong>{{ r.reviewer_type }}</strong> on {{ r.created_at.split(' ')[0] }} | Target: <strong>{{ r.review_target }}</strong>
+            {% if r.review_target == 'Student' and r.student_name %}
+                (Student: {{ r.student_name }})
+            {% elif r.review_target == 'Trainer' and r.trainer_name %}
+                (Trainer: {{ r.trainer_name }})
+            {% endif %}
+            | Batch: <strong>{{ r.batch_name }} ({{ r.batch_code }})</strong>
+        </div>
+        <div class="feedback-text">
+            "{{ r.feedback }}"
+        </div>
+
+        <div class="delete-btn-container">
+            <form action="{{ url_for('review_bp.delete_review', review_id=r.review_id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this review?');" style="display: inline;">
+                <button type="submit" class="btn btn-danger">Delete</button>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <div style="text-align: center; color: var(--text-muted); padding: 4rem; background: var(--surface-color); border-radius: 12px; border: 1px solid var(--border);">
+        No reviews or feedback matching the selected filters.
+    </div>
+    {% endfor %}
+</div>
+
+{% endblock %}

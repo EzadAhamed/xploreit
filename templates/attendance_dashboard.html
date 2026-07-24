@@ -1,0 +1,210 @@
+{% extends 'base.html' %}
+
+{% block title %}Student Attendance Dashboard{% endblock %}
+
+{% block content %}
+<style>
+    .dashboard-header {
+        margin-bottom: 2rem;
+    }
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2.5rem;
+    }
+    .stat-card {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.5rem;
+        display: flex;
+        flex-direction: column;
+    }
+    .stat-card .label {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        margin-bottom: 0.5rem;
+    }
+    .stat-card .value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--text-main);
+    }
+    .dashboard-section {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 2rem;
+        margin-bottom: 2rem;
+    }
+    .section-title {
+        font-size: 1.25rem;
+        font-weight: 600;
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .input-group {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+    .input-control {
+        background: var(--bg-color);
+        border: 1px solid var(--border);
+        color: var(--text-main);
+        padding: 0.6rem 1rem;
+        border-radius: 6px;
+        font-family: inherit;
+        font-size: 1rem;
+        outline: none;
+    }
+    .btn {
+        padding: 0.6rem 1.2rem;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .btn-primary {
+        background: var(--primary);
+        color: white;
+    }
+    .btn-primary:hover {
+        background: var(--primary-hover);
+    }
+    .btn-outline {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text-main);
+    }
+    .btn-outline:hover {
+        background: var(--surface-hover);
+    }
+    .alert-card {
+        background: rgba(239, 68, 68, 0.1);
+        border: 1px solid rgba(239, 68, 68, 0.2);
+        color: var(--text-main);
+        padding: 1rem 1.5rem;
+        border-radius: 8px;
+        margin-bottom: 1rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .alert-badge {
+        background: var(--danger);
+        color: white;
+        padding: 0.25rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+</style>
+
+<div class="dashboard-header">
+    <h1 style="font-size: 2.25rem; font-weight: 700; margin-bottom: 0.5rem; background: linear-gradient(90deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Student Attendance</h1>
+    <p style="color: var(--text-muted);">Track student daily presence and consecutive absenteeism alerts.</p>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <span class="label">Total Monitored Batches</span>
+        <span class="value">{{ batches|length }}</span>
+    </div>
+    <div class="stat-card">
+        <span class="label">Active Absenteeism Warnings</span>
+        <span class="value" style="color: {% if stats.total_warnings > 0 %}var(--danger){% else %}var(--success){% endif %};">{{ stats.total_warnings }}</span>
+    </div>
+</div>
+
+<div class="dashboard-section">
+    <h2 class="section-title">Mark or View Attendance</h2>
+    <form id="attendance-select-form" style="max-width: 100%; display: flex; flex-direction: column; gap: 1.5rem;">
+        <div class="input-group">
+            <div style="display: flex; flex-direction: column; gap: 0.5rem; min-width: 250px;">
+                <label for="batch_id" style="font-weight: 500;">Select Batch</label>
+                <select id="batch_id" class="input-control" required>
+                    <option value="">-- Select Batch --</option>
+                    {% for batch in batches %}
+                    <option value="{{ batch.batch_id }}">{{ batch.batch_name }} ({{ batch.batch_code }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                <label for="attendance_date" style="font-weight: 500;">Date</label>
+                <input type="date" id="attendance_date" class="input-control" value="" required>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 1rem; margin-top: 1rem;">
+            <button type="button" onclick="navigateMark()" class="btn btn-primary">Mark Attendance</button>
+            <button type="button" onclick="navigateReport()" class="btn btn-outline">View Batch Report</button>
+        </div>
+    </form>
+</div>
+
+<div class="dashboard-section">
+    <h2 class="section-title" style="color: var(--danger);">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-right: 0.25rem;">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        Consecutive Absences Alerts (> 3 Days Absent)
+    </h2>
+    
+    {% if stats.active_warnings %}
+        {% for alert in stats.active_warnings %}
+        <div class="alert-card">
+            <div>
+                <strong style="font-size: 1.1rem; color: #fff;">{{ alert.student_name }}</strong>
+                <div style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.25rem;">
+                    Enrolled in Batch: <strong>{{ alert.batch_name }} ({{ alert.batch_code }})</strong> | Email: {{ alert.email }} | Phone: {{ alert.phone }}
+                </div>
+            </div>
+            <span class="alert-badge">Critical Absenteeism</span>
+        </div>
+        {% endfor %}
+    {% else %}
+        <p style="color: var(--text-muted); text-align: center; padding: 2rem;">No consecutive absence alerts at this time.</p>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Set today as default date
+    document.getElementById('attendance_date').value = new Date().toISOString().split('T')[0];
+
+    function navigateMark() {
+        const batchId = document.getElementById('batch_id').value;
+        const date = document.getElementById('attendance_date').value;
+        if (!batchId) {
+            alert('Please select a batch first.');
+            return;
+        }
+        window.location.href = `/students/attendance/batch/${batchId}/mark?date=${date}`;
+    }
+
+    function navigateReport() {
+        const batchId = document.getElementById('batch_id').value;
+        if (!batchId) {
+            alert('Please select a batch first.');
+            return;
+        }
+        window.location.href = `/students/attendance/report/batch/${batchId}`;
+    }
+</script>
+{% endblock %}
