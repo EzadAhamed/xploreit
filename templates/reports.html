@@ -275,8 +275,29 @@
         background: var(--surface-color);
         border: 1px solid var(--border);
         border-radius: 12px;
-        overflow: hidden;
+        overflow-x: auto;
+        overflow-y: hidden;
         margin-bottom: 2rem;
+    }
+
+    .table-card table {
+        min-width: 800px;
+    }
+
+    /* Styled horizontal scrollbar */
+    .table-card::-webkit-scrollbar {
+        height: 6px;
+    }
+    .table-card::-webkit-scrollbar-track {
+        background: var(--surface-color);
+        border-radius: 0 0 12px 12px;
+    }
+    .table-card::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 3px;
+    }
+    .table-card::-webkit-scrollbar-thumb:hover {
+        background: var(--primary);
     }
 
     .report-table {
@@ -508,9 +529,9 @@
         </div>
         <div class="filter-group">
             <label>&nbsp;</label>
-            <div style="display: flex; gap: 0.5rem; width: 100%;">
-                <button type="submit" class="btn-apply" style="flex: 1;">Apply Filters</button>
-                <a href="{{ url_for('reports.view_reports') }}" class="btn-reset" style="flex: 1;">Reset</a>
+            <div style="display: flex; gap: 0.5rem; width: 100%; align-items: center; height: 40px;">
+                <button type="submit" class="btn-apply" style="flex: 1; height: 100%;">Apply Filters</button>
+                <a href="{{ url_for('reports.view_reports') }}" class="btn-reset" style="flex: 1; height: 100%; white-space: nowrap;">Reset</a>
             </div>
         </div>
     </form>
