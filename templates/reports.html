@@ -72,6 +72,8 @@
         font-size: 0.9rem;
         outline: none;
         transition: all 0.2s;
+        box-sizing: border-box;
+        height: 40px;
     }
 
     .filter-select:focus {
@@ -89,7 +91,11 @@
         font-size: 0.9rem;
         cursor: pointer;
         transition: all 0.2s;
-        height: calc(0.6rem * 2 + 0.9rem + 2px); /* matches filter-select height */
+        box-sizing: border-box;
+        height: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
     .btn-apply:hover {
@@ -109,8 +115,9 @@
         transition: all 0.2s;
         text-decoration: none;
         text-align: center;
-        height: calc(0.6rem * 2 + 0.9rem + 2px);
-        display: flex;
+        box-sizing: border-box;
+        height: 40px;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
     }
@@ -499,9 +506,12 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="filter-group" style="flex-direction: row; gap: 0.5rem;">
-            <button type="submit" class="btn-apply">Apply Filters</button>
-            <a href="{{ url_for('reports.view_reports') }}" class="btn-reset">Reset</a>
+        <div class="filter-group">
+            <label>&nbsp;</label>
+            <div style="display: flex; gap: 0.5rem; width: 100%;">
+                <button type="submit" class="btn-apply" style="flex: 1;">Apply Filters</button>
+                <a href="{{ url_for('reports.view_reports') }}" class="btn-reset" style="flex: 1;">Reset</a>
+            </div>
         </div>
     </form>
 </div>
@@ -948,7 +958,7 @@
 {% endif %}
 {% endblock %}
 
-{% block extra_js %}
+{% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
     // Tab switching logic
