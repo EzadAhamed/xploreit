@@ -283,6 +283,84 @@
         </div>
     </div>
 
+    <!-- Daily Class Sessions & History Card -->
+    <div class="info-card" style="margin-top: 1.5rem;">
+        <div class="info-card-title">
+            <span>Daily Class Sessions & History</span>
+            <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: normal;">
+                {{ sessions|length }} Total Classes Scheduled
+            </span>
+        </div>
+        
+        <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+            <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                <thead>
+                    <tr style="border-bottom: 2px solid var(--border); color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; font-weight: 700;">
+                        <th style="padding: 0.75rem 0.5rem;">Date</th>
+                        <th style="padding: 0.75rem 0.5rem;">Status</th>
+                        <th style="padding: 0.75rem 0.5rem;">Assigned Trainer</th>
+                        <th style="padding: 0.75rem 0.5rem;">Type</th>
+                        <th style="padding: 0.75rem 0.5rem; text-align: right;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in sessions %}
+                    <tr style="border-bottom: 1px solid var(--border); font-size: 0.95rem; transition: background 0.2s;" onmouseenter="this.style.background='var(--surface-hover)'" onmouseleave="this.style.background='transparent'">
+                        <td style="padding: 0.75rem 0.5rem; font-weight: 600;">
+                            {{ s.session_date }}
+                            {% if s.is_extended == 1 %}
+                            <span class="badge" style="background: rgba(59, 130, 246, 0.15); color: #60a5fa; font-size: 0.7rem; padding: 0.15rem 0.4rem; border-radius: 4px; border: 1px solid rgba(59, 130, 246, 0.3); margin-left: 0.25rem;">Extended</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 0.75rem 0.5rem;">
+                            {% if s.status == 'Scheduled' %}
+                                {% if s.is_substitute == 1 %}
+                                <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600; border: 1px solid rgba(245, 158, 11, 0.3);">Substitute Scheduled</span>
+                                {% else %}
+                                <span class="badge" style="background: rgba(59, 130, 246, 0.15); color: #60a5fa; padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600; border: 1px solid rgba(59, 130, 246, 0.3);">Scheduled</span>
+                                {% endif %}
+                            {% elif s.status == 'Completed' %}
+                            <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--success); padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600; border: 1px solid rgba(16, 185, 129, 0.3);">Completed</span>
+                            {% else %}
+                            <span class="badge" style="background: rgba(239, 68, 68, 0.15); color: var(--danger); padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600; border: 1px solid rgba(239, 68, 68, 0.3);" title="{{ s.cancellation_reason }}">Trainer Leave</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 0.75rem 0.5rem;">
+                            {% if s.trainer_name %}
+                                {{ s.trainer_name }}
+                                {% if s.is_substitute == 1 %}
+                                <span style="font-size: 0.75rem; color: var(--text-muted); font-style: italic;">(Substitute)</span>
+                                {% endif %}
+                            {% else %}
+                            <span style="color: var(--text-muted); font-style: italic;">Unassigned (Cancelled)</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 0.75rem 0.5rem; color: var(--text-muted); font-size: 0.85rem;">
+                            {{ s.slot_type }}
+                        </td>
+                        <td style="padding: 0.75rem 0.5rem; text-align: right;">
+                            {% if s.status != 'Completed' %}
+                            <button type="button" class="btn btn-outline" style="height: 28px; padding: 0 0.6rem; font-size: 0.8rem; border-radius: 4px;" onclick="openManageSessionModal('{{ s.session_id }}', '{{ s.session_date }}', '{{ s.trainer_name or '' }}', '{{ s.is_substitute }}', '{{ s.original_trainer_name or '' }}', '{{ s.cancellation_reason or '' }}', '{{ s.status }}')">
+                                Manage
+                            </button>
+                            {% else %}
+                            <span style="color: var(--text-muted); font-size: 0.8rem;">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% if s.status == 'Trainer Leave' and s.cancellation_reason %}
+                    <tr style="background: rgba(239, 68, 68, 0.02);">
+                        <td colspan="5" style="padding: 0.25rem 1rem 0.75rem 1rem; font-size: 0.8rem; color: var(--text-muted); border-bottom: 1px solid var(--border);">
+                            <span style="color: var(--danger); font-weight: 600;">Reason:</span> {{ s.cancellation_reason }}
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     {% if batch.description %}
     <div class="info-card">
         <div class="info-card-title">Description / Notes</div>
@@ -291,8 +369,6 @@
         </p>
     </div>
     {% endif %}
-
-
 
     <!-- Action Toolbar -->
     <div class="action-toolbar">
@@ -305,4 +381,151 @@
         </div>
     </div>
 </div>
+
+<!-- Manage Session Modal -->
+<div id="manageSessionModal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(15, 23, 42, 0.75); backdrop-filter: blur(4px); align-items: center; justify-content: center;">
+    <div class="card" style="width: 100%; max-width: 500px; margin: auto; border: 1px solid var(--border); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3); animation: modalFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);">
+        <div class="card-title">
+            <span>Manage Class Session</span>
+            <button onclick="closeManageSessionModal()" style="background: transparent; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer; line-height: 1;">&times;</button>
+        </div>
+        
+        <div style="font-size: 0.95rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+            Date: <strong style="color: var(--text-main);" id="modal_session_date"></strong>
+        </div>
+
+        <!-- Manage Form -->
+        <form id="manageSessionForm" method="POST" action="" style="display: flex; flex-direction: column; gap: 1.25rem;">
+            <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                <label style="font-weight: 600; color: var(--text-main); font-size: 0.9rem;">Select Action</label>
+                <select id="session_action_select" name="action" onchange="toggleActionFields()" style="background: var(--bg-color); border: 1px solid var(--border); color: var(--text-main); padding: 0.6rem; border-radius: 6px; font-family: inherit; font-size: 0.95rem; outline: none; width: 100%;">
+                    <option value="assign_substitute">Assign Substitute Trainer</option>
+                    <option value="reset_original">Reset to Original Trainer (<span id="modal_orig_trainer"></span>)</option>
+                    <option value="cancel_session">Cancel Session (Mark Trainer Leave)</option>
+                </select>
+            </div>
+
+            <!-- Substitute Selection Group -->
+            <div id="substitute_trainer_group" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                <label style="font-weight: 600; color: var(--text-main); font-size: 0.9rem;">Eligible Substitute Trainers</label>
+                <select id="substitute_trainer_select" name="trainer_id" style="background: var(--bg-color); border: 1px solid var(--border); color: var(--text-main); padding: 0.6rem; border-radius: 6px; font-family: inherit; font-size: 0.95rem; outline: none; width: 100%;">
+                    <option value="">Loading substitutes...</option>
+                </select>
+                <div style="font-size: 0.8rem; color: var(--text-muted);">
+                    Only active, qualified trainers with no conflicting batches on this date/slot are shown.
+                </div>
+            </div>
+
+            <!-- Cancellation Reason Group -->
+            <div id="cancellation_reason_group" style="display: none; flex-direction: column; gap: 0.5rem;">
+                <label style="font-weight: 600; color: var(--text-main); font-size: 0.9rem;">Cancellation / Leave Reason</label>
+                <textarea id="cancellation_reason_textarea" name="cancellation_reason" placeholder="Explain why the session is cancelled..." style="background: var(--bg-color); border: 1px solid var(--border); color: var(--text-main); padding: 0.6rem; border-radius: 6px; font-family: inherit; font-size: 0.95rem; outline: none; min-height: 80px; resize: vertical; width: 100%;"></textarea>
+                <div style="font-size: 0.8rem; color: var(--danger); font-weight: 600;">
+                    Warning: Cancelling this session will automatically extend the batch end date by one working day.
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 0.5rem;">
+                <button type="button" class="btn btn-outline" onclick="closeManageSessionModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    @keyframes modalFadeIn {
+        from { opacity: 0; transform: scale(0.95) translateY(-8px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+</style>
+
+{% block scripts %}
+<script>
+    function openManageSessionModal(sessionId, sessionDate, trainerName, isSubstitute, originalTrainerName, cancellationReason, status) {
+        const modal = document.getElementById('manageSessionModal');
+        const dateEl = document.getElementById('modal_session_date');
+        const origTrainerSpan = document.getElementById('modal_orig_trainer');
+        const actionForm = document.getElementById('manageSessionForm');
+        const actionSelect = document.getElementById('session_action_select');
+        const reasonTextarea = document.getElementById('cancellation_reason_textarea');
+        
+        dateEl.innerText = sessionDate;
+        origTrainerSpan.innerText = originalTrainerName;
+        reasonTextarea.value = cancellationReason;
+        
+        // Update form action
+        actionForm.action = `/batches/{{ batch.batch_id }}/sessions/${sessionId}/manage`;
+        
+        // Show/hide options based on current status
+        if (status === 'Trainer Leave') {
+            actionSelect.value = 'cancel_session';
+        } else if (isSubstitute === '1') {
+            actionSelect.value = 'assign_substitute';
+        } else {
+            actionSelect.value = 'assign_substitute';
+        }
+        
+        toggleActionFields();
+        
+        // Fetch eligible substitutes via API
+        const subSelect = document.getElementById('substitute_trainer_select');
+        subSelect.innerHTML = '<option value="">Loading substitutes...</option>';
+        
+        fetch(`/api/batches/{{ batch.batch_id }}/sessions/${sessionId}/substitutes`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success && data.substitutes) {
+                    if (data.substitutes.length === 0) {
+                        subSelect.innerHTML = '<option value="">No eligible substitutes available</option>';
+                    } else {
+                        let html = '';
+                        data.substitutes.forEach(sub => {
+                            const isSelected = sub.full_name === trainerName ? 'selected' : '';
+                            html += `<option value="${sub.trainer_id}" ${isSelected}>${sub.full_name} (Exp: ${sub.experience} yrs)</option>`;
+                        });
+                        subSelect.innerHTML = html;
+                    }
+                } else {
+                    subSelect.innerHTML = '<option value="">Failed to load substitutes</option>';
+                }
+            })
+            .catch(err => {
+                console.error("Error fetching substitutes:", err);
+                subSelect.innerHTML = '<option value="">Error loading substitutes</option>';
+            });
+            
+        modal.style.display = 'flex';
+    }
+    
+    function closeManageSessionModal() {
+        document.getElementById('manageSessionModal').style.display = 'none';
+    }
+    
+    function toggleActionFields() {
+        const action = document.getElementById('session_action_select').value;
+        const subGroup = document.getElementById('substitute_trainer_group');
+        const cancelGroup = document.getElementById('cancellation_reason_group');
+        
+        if (action === 'assign_substitute') {
+            subGroup.style.display = 'flex';
+            cancelGroup.style.display = 'none';
+        } else if (action === 'cancel_session') {
+            subGroup.style.display = 'none';
+            cancelGroup.style.display = 'flex';
+        } else {
+            subGroup.style.display = 'none';
+            cancelGroup.style.display = 'none';
+        }
+    }
+    
+    // Close modal on clicking outside card
+    window.addEventListener('click', function(e) {
+        const modal = document.getElementById('manageSessionModal');
+        if (e.target === modal) {
+            closeManageSessionModal();
+        }
+    });
+</script>
+{% endblock %}
 {% endblock %}

@@ -70,7 +70,6 @@ AI Batch Planner is a full-stack Training Institute Management System built with
 - Student Reviews
 - Trainer Reviews
 - Batch Feedback
-
 ## Reports
 - Trainer Utilization
 - Batch Report
@@ -103,6 +102,7 @@ AI Batch Planner is a full-stack Training Institute Management System built with
 ```
 Browser
     │
+
 HTML/CSS/JavaScript
     │
 Routes (Controllers)

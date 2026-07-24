@@ -1,0 +1,1114 @@
+{% extends 'base.html' %}
+
+{% block title %}Monthly Activities Report{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Report Header & Toolbar */
+    .report-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2rem;
+    }
+
+    .report-title-area h2 {
+        margin: 0;
+        font-size: 2rem;
+        font-weight: 800;
+        background: linear-gradient(90deg, #60a5fa, #c084fc);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .report-title-area p {
+        color: var(--text-muted);
+        margin: 0.25rem 0 0 0;
+        font-size: 0.95rem;
+    }
+
+    .toolbar-actions {
+        display: flex;
+        gap: 0.75rem;
+    }
+
+    /* Filters Card */
+    .filters-card {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    }
+
+    .filters-form {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 0.75rem;
+    }
+
+    .filter-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        flex: 1 1 0;
+        min-width: 100px;
+    }
+
+    .filter-group label {
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .filter-select {
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid var(--border);
+        color: var(--text-main);
+        padding: 0 0.8rem;
+        border-radius: 8px;
+        font-size: 0.9rem;
+        font-family: inherit;
+        outline: none;
+        transition: all 0.2s;
+        box-sizing: border-box;
+        height: 42px;
+    }
+
+    .filter-select:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    }
+
+    /* Shared base for both filter buttons — identical tag, identical rendering */
+    .filter-btn {
+        padding: 0 1.4rem;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        font-family: inherit;
+        cursor: pointer;
+        transition: all 0.2s;
+        box-sizing: border-box;
+        height: 42px;
+        border: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        white-space: nowrap;
+    }
+
+    .filter-btn-primary {
+        background: var(--primary);
+        color: #fff;
+    }
+
+    .filter-btn-primary:hover {
+        background: var(--primary-hover);
+    }
+
+    .filter-btn-outline {
+        background: transparent;
+        color: var(--text-muted);
+        border: 1px solid var(--border);
+    }
+
+    .filter-btn-outline:hover {
+        color: var(--text-main);
+        background: rgba(255, 255, 255, 0.05);
+    }
+
+    /* Summary Grid */
+    .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 1.25rem;
+        margin-bottom: 2rem;
+    }
+
+    .summary-card {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        padding: 1.25rem 1.5rem;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        transition: all 0.25s ease;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .summary-card:hover {
+        transform: translateY(-3px);
+        border-color: var(--primary);
+        box-shadow: 0 8px 25px -8px rgba(59, 130, 246, 0.25);
+    }
+
+    .summary-card::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 4px;
+        height: 100%;
+        background: var(--primary);
+        opacity: 0.5;
+    }
+
+    .card-success::after { background: var(--success); }
+    .card-danger::after { background: var(--danger); }
+    .card-warning::after { background: #f59e0b; }
+
+    .summary-title {
+        color: var(--text-muted);
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .summary-value {
+        font-size: 2.25rem;
+        font-weight: 800;
+        margin-top: 0.3rem;
+        color: #fff;
+    }
+
+    /* Charts Section */
+    .charts-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2.5rem;
+    }
+
+    .chart-card {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .chart-card h3 {
+        margin: 0 0 1rem 0;
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--text-main);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 0.5rem;
+    }
+
+    .chart-container {
+        position: relative;
+        height: 250px;
+    }
+
+    /* Tabs Interface */
+    .report-tabs {
+        display: flex;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 1.5rem;
+        gap: 0.5rem;
+        overflow-x: auto;
+        padding-bottom: 1px;
+    }
+
+    .tab-btn {
+        background: transparent;
+        color: var(--text-muted);
+        border: none;
+        padding: 0.75rem 1.25rem;
+        font-weight: 600;
+        font-size: 0.95rem;
+        cursor: pointer;
+        border-radius: 8px 8px 0 0;
+        transition: all 0.2s;
+        white-space: nowrap;
+        position: relative;
+    }
+
+    .tab-btn:hover {
+        color: var(--text-main);
+        background: rgba(255, 255, 255, 0.05);
+    }
+
+    .tab-btn.active {
+        color: var(--primary);
+        background: rgba(59, 130, 246, 0.1);
+    }
+
+    .tab-btn.active::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 3px;
+        background: var(--primary);
+    }
+
+    .tab-content {
+        display: none;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .tab-content.active {
+        display: block;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Tables */
+    .table-card {
+        background: var(--surface-color);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        margin-bottom: 2rem;
+    }
+
+    .table-card table {
+        min-width: 800px;
+    }
+
+    /* Styled horizontal scrollbar */
+    .table-card::-webkit-scrollbar {
+        height: 6px;
+    }
+    .table-card::-webkit-scrollbar-track {
+        background: var(--surface-color);
+        border-radius: 0 0 12px 12px;
+    }
+    .table-card::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 3px;
+    }
+    .table-card::-webkit-scrollbar-thumb:hover {
+        background: var(--primary);
+    }
+
+    .report-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 0.9rem;
+    }
+
+    .report-table th {
+        background: rgba(15, 23, 42, 0.4);
+        color: var(--text-muted);
+        font-weight: 600;
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--border);
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+    }
+
+    .report-table td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--border);
+        color: var(--text-main);
+    }
+
+    .report-table tr:last-child td {
+        border-bottom: none;
+    }
+
+    .report-table tbody tr:hover {
+        background: rgba(255, 255, 255, 0.02);
+    }
+
+    /* Badges */
+    .badge {
+        display: inline-block;
+        padding: 0.25rem 0.6rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: capitalize;
+    }
+
+    .badge-completed { background: rgba(16, 185, 129, 0.15); color: var(--success); }
+    .badge-in_progress, .badge-active { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
+    .badge-upcoming { background: rgba(59, 130, 246, 0.15); color: var(--primary); }
+    .badge-cancelled { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+    .badge-substitute { background: rgba(167, 139, 250, 0.15); color: #a78bfa; }
+
+    /* Empty state */
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+        background: var(--surface-color);
+        border: 1px dashed var(--border);
+        border-radius: 16px;
+        margin-bottom: 2rem;
+    }
+
+    .empty-icon {
+        font-size: 3.5rem;
+        color: var(--text-muted);
+        margin-bottom: 1rem;
+    }
+
+    .empty-state h3 {
+        margin: 0;
+        font-size: 1.5rem;
+        color: #fff;
+    }
+
+    .empty-state p {
+        color: var(--text-muted);
+        margin: 0.5rem 0 1.5rem 0;
+        font-size: 0.95rem;
+    }
+
+    /* Export buttons */
+    .btn-export {
+        background: transparent;
+        color: var(--text-main);
+        border: 1px solid var(--border);
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        font-size: 0.9rem;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        transition: all 0.2s;
+        text-decoration: none;
+    }
+
+    .btn-export:hover {
+        border-color: var(--primary);
+        background: rgba(59, 130, 246, 0.05);
+    }
+
+    /* Print styles */
+    @media print {
+        body {
+            background: #fff !important;
+            color: #000 !important;
+        }
+
+        .navbar, .footer, .filters-card, .toolbar-actions, .report-tabs, .btn-apply, .btn-reset, form, .charts-grid {
+            display: none !important;
+        }
+
+        .container {
+            width: 100% !important;
+            max-width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        .tab-content {
+            display: block !important;
+            page-break-after: always;
+        }
+
+        .summary-grid {
+            grid-template-columns: repeat(4, 1fr) !important;
+        }
+
+        .summary-card {
+            border: 1px solid #ddd !important;
+            background: #fff !important;
+            color: #000 !important;
+        }
+
+        .summary-value, .report-table td {
+            color: #000 !important;
+        }
+
+        .report-table th {
+            background: #f1f5f9 !important;
+            color: #475569 !important;
+            border-bottom: 2px solid #cbd5e1 !important;
+        }
+
+        .report-table td {
+            border-bottom: 1px solid #e2e8f0 !important;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="report-header">
+    <div class="report-title-area">
+        <h2>Monthly Reports</h2>
+        <p>Comprehensive overview of activities for {{ months_list[selected_month-1][1] }} {{ selected_year }}</p>
+    </div>
+    <div class="toolbar-actions">
+        <button onclick="window.print()" class="btn-export">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <path d="M6 14h12v8H6z" />
+            </svg>
+            Print / PDF
+        </button>
+        <a href="{{ url_for('reports.export_csv', type='summary', year=selected_year, month=selected_month, course_id=selected_course_id, batch_id=selected_batch_id, trainer_id=selected_trainer_id) }}" class="btn-export" id="btnExportCSV">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+            </svg>
+            Export CSV
+        </a>
+        <a href="{{ url_for('reports.export_excel', type='summary', year=selected_year, month=selected_month, course_id=selected_course_id, batch_id=selected_batch_id, trainer_id=selected_trainer_id) }}" class="btn-export" id="btnExportExcel">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                <line x1="9" y1="3" x2="9" y2="21" />
+                <line x1="15" y1="3" x2="15" y2="21" />
+                <line x1="3" y1="9" x2="21" y2="9" />
+                <line x1="3" y1="15" x2="21" y2="15" />
+            </svg>
+            Export Excel
+        </a>
+    </div>
+</div>
+
+<!-- Filters Panel -->
+<div class="filters-card">
+    <form class="filters-form" method="GET" action="{{ url_for('reports.view_reports') }}">
+        <div class="filter-group">
+            <label for="month">Month</label>
+            <select name="month" id="month" class="filter-select">
+                {% for m_val, m_lbl in months_list %}
+                    <option value="{{ m_val }}" {% if m_val == selected_month %}selected{% endif %}>{{ m_lbl }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="year">Year</label>
+            <select name="year" id="year" class="filter-select">
+                {% for y in years_list %}
+                    <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="course_id">Course</label>
+            <select name="course_id" id="course_id" class="filter-select">
+                <option value="">All Courses</option>
+                {% for c in filter_options.courses %}
+                    <option value="{{ c.id }}" {% if c.id == selected_course_id %}selected{% endif %}>{{ c.course_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="batch_id">Batch</label>
+            <select name="batch_id" id="batch_id" class="filter-select">
+                <option value="">All Batches</option>
+                {% for b in filter_options.batches %}
+                    <option value="{{ b.batch_id }}" {% if b.batch_id == selected_batch_id %}selected{% endif %}>{{ b.batch_code }} - {{ b.batch_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="trainer_id">Trainer</label>
+            <select name="trainer_id" id="trainer_id" class="filter-select">
+                <option value="">All Trainers</option>
+                {% for t in filter_options.trainers %}
+                    <option value="{{ t.trainer_id }}" {% if t.trainer_id == selected_trainer_id %}selected{% endif %}>{{ t.full_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="filter-btn filter-btn-primary">Apply Filters</button>
+        <button type="button" class="filter-btn filter-btn-outline" onclick="window.location.href='{{ url_for('reports.view_reports') }}'">Reset</button>
+    </form>
+</div>
+
+{% if not has_data %}
+<!-- Empty State -->
+<div class="empty-state">
+    <div class="empty-icon">📊</div>
+    <h3>No Data Available</h3>
+    <p>There are no batch sessions, student registrations, or assessments recorded for the selected month.</p>
+    <form action="{{ url_for('reports.seed_data') }}" method="POST" style="display: inline-block;">
+        <button type="submit" class="btn-apply" style="height: auto;">Seed Demo Data (July 2026)</button>
+    </form>
+</div>
+{% else %}
+
+<!-- Monthly Summary Dashboard -->
+<div class="summary-grid">
+    <div class="summary-card">
+        <div class="summary-title">Active Batches</div>
+        <div class="summary-value">{{ summary.total_active_batches }}</div>
+    </div>
+    <div class="summary-card card-success">
+        <div class="summary-title">Completed Batches</div>
+        <div class="summary-value">{{ summary.total_batches_completed }}</div>
+    </div>
+    <div class="summary-card">
+        <div class="summary-title">Classes Scheduled</div>
+        <div class="summary-value">{{ summary.classes_scheduled }}</div>
+    </div>
+    <div class="summary-card card-success">
+        <div class="summary-title">Classes Conducted</div>
+        <div class="summary-value">{{ summary.classes_conducted }}</div>
+    </div>
+    <div class="summary-card card-danger">
+        <div class="summary-title">Classes Cancelled</div>
+        <div class="summary-value">{{ summary.classes_cancelled }}</div>
+    </div>
+    <div class="summary-card">
+        <div class="summary-title">Total Enrolled Students</div>
+        <div class="summary-value">{{ summary.total_students_enrolled }}</div>
+    </div>
+    <div class="summary-card card-success">
+        <div class="summary-title">New Enrollments</div>
+        <div class="summary-value">{{ summary.new_student_enrollments }}</div>
+    </div>
+    <div class="summary-card">
+        <div class="summary-title">Trainers Assigned</div>
+        <div class="summary-value">{{ summary.total_trainers_assigned }}</div>
+    </div>
+    <div class="summary-card card-warning">
+        <div class="summary-title">Trainer Leave Days</div>
+        <div class="summary-value">{{ summary.trainer_leave_days }}</div>
+    </div>
+    <div class="summary-card card-warning">
+        <div class="summary-title">Substitutions</div>
+        <div class="summary-value">{{ summary.substitute_trainer_sessions }}</div>
+    </div>
+    <div class="summary-card card-success">
+        <div class="summary-title">Student Attendance</div>
+        <div class="summary-value">{{ "%.1f"|format(summary.student_attendance_pct) }}%</div>
+    </div>
+    <div class="summary-card card-success">
+        <div class="summary-title">Trainer Attendance</div>
+        <div class="summary-value">{{ "%.1f"|format(summary.trainer_attendance_pct) }}%</div>
+    </div>
+</div>
+
+<!-- Charts Section -->
+<div class="charts-grid">
+    <div class="chart-card">
+        <h3>Daily Student Attendance Trend (%)</h3>
+        <div class="chart-container">
+            <canvas id="attendanceTrendChart"></canvas>
+        </div>
+    </div>
+    <div class="chart-card">
+        <h3>Student Enrollment Trend</h3>
+        <div class="chart-container">
+            <canvas id="enrollmentTrendChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Data Section -->
+<div class="report-tabs">
+    <button class="tab-btn active" onclick="switchTab(event, 'tab-batches')">Batch Summary</button>
+    <button class="tab-btn" onclick="switchTab(event, 'tab-trainers')">Trainer Summary</button>
+    <button class="tab-btn" onclick="switchTab(event, 'tab-students')">Student Summary</button>
+    <button class="tab-btn" onclick="switchTab(event, 'tab-attendance')">Attendance Summary</button>
+    <button class="tab-btn" onclick="switchTab(event, 'tab-assessments')">Assessment Summary</button>
+    <button class="tab-btn" onclick="switchTab(event, 'tab-schedule')">Schedule Changes</button>
+</div>
+
+<!-- Tab: Batches -->
+<div id="tab-batches" class="tab-content active">
+    <div class="table-card">
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th>Batch Code</th>
+                    <th>Batch Name</th>
+                    <th>Course</th>
+                    <th>Assigned Trainer</th>
+                    <th>Start Date</th>
+                    <th>End Date</th>
+                    <th>Status</th>
+                    <th>Students</th>
+                    <th>Scheduled</th>
+                    <th>Conducted</th>
+                    <th>Cancelled</th>
+                    <th>Attendance %</th>
+                    <th>Completion %</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in batches %}
+                <tr>
+                    <td><strong>{{ b.batch_code }}</strong></td>
+                    <td>{{ b.batch_name }}</td>
+                    <td>{{ b.course_name }}</td>
+                    <td>{{ b.trainer_name or 'Unassigned' }}</td>
+                    <td>{{ b.start_date }}</td>
+                    <td>{{ b.end_date }}</td>
+                    <td><span class="badge badge-{{ b.status.lower().replace(' ', '_') }}">{{ b.status }}</span></td>
+                    <td>{{ b.enrolled_students }}</td>
+                    <td>{{ b.scheduled_classes }}</td>
+                    <td>{{ b.completed_classes }}</td>
+                    <td>{{ b.cancelled_classes }}</td>
+                    <td>{{ "%.1f"|format(b.attendance_pct) }}%</td>
+                    <td>{{ "%.1f"|format(b.completion_pct) }}%</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="13" style="text-align: center; color: var(--text-muted);">No batches found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Tab: Trainers -->
+<div id="tab-trainers" class="tab-content">
+    <div class="table-card">
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th>Trainer ID</th>
+                    <th>Trainer Name</th>
+                    <th>Status</th>
+                    <th>Courses Handled</th>
+                    <th>Active Batches</th>
+                    <th>Classes Conducted</th>
+                    <th>Leave Days</th>
+                    <th>Substitute Classes</th>
+                    <th>Teaching Hours</th>
+                    <th>Utilization %</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in trainers %}
+                <tr>
+                    <td>#{{ t.trainer_id }}</td>
+                    <td><strong>{{ t.full_name }}</strong></td>
+                    <td><span class="badge badge-{{ t.status.lower() }}">{{ t.status }}</span></td>
+                    <td>{{ t.courses_handled }}</td>
+                    <td>{{ t.active_batches }}</td>
+                    <td>{{ t.classes_conducted }}</td>
+                    <td>{{ t.leave_days }}</td>
+                    <td>{{ t.substitute_classes_handled }}</td>
+                    <td>{{ t.teaching_hours }} hrs</td>
+                    <td>{{ "%.1f"|format(t.utilization_pct) }}%</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="10" style="text-align: center; color: var(--text-muted);">No trainers found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Tab: Students -->
+<div id="tab-students" class="tab-content">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
+        <div class="table-card" style="padding: 1.25rem;">
+            <h4 style="margin: 0 0 1rem 0; font-size: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; color: var(--text-main);">Students with Low Attendance (&lt; 75%)</h4>
+            <table class="report-table">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Email</th>
+                        <th>Batch</th>
+                        <th>Attendance %</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in students.sub_threshold_students %}
+                    <tr>
+                        <td><strong>{{ s.full_name }}</strong></td>
+                        <td>{{ s.email }}</td>
+                        <td>{{ s.batch_name }}</td>
+                        <td style="color: var(--danger); font-weight: 600;">{{ "%.1f"|format(s.attendance_pct) }}%</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" style="text-align: center; color: var(--text-muted);">No students below threshold.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="table-card" style="padding: 1.25rem;">
+            <h4 style="margin: 0 0 1rem 0; font-size: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; color: var(--text-main);">Batch Completions in the Month</h4>
+            <table class="report-table">
+                <thead>
+                    <tr>
+                        <th>Student Name</th>
+                        <th>Email</th>
+                        <th>Batch Name</th>
+                        <th>Completion Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in students.completions %}
+                    <tr>
+                        <td><strong>{{ c.full_name }}</strong></td>
+                        <td>{{ c.email }}</td>
+                        <td>{{ c.batch_name }}</td>
+                        <td>{{ c.end_date }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" style="text-align: center; color: var(--text-muted);">No completions this month.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Tab: Attendance -->
+<div id="tab-attendance" class="tab-content">
+    <div class="table-card">
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th>Batch Code</th>
+                    <th>Batch Name</th>
+                    <th>Course Name</th>
+                    <th>Monthly Attendance %</th>
+                    <th>Classes Scheduled</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ab in attendance.batch_breakdown %}
+                <tr>
+                    <td><strong>{{ ab.batch_code }}</strong></td>
+                    <td>{{ ab.batch_name }}</td>
+                    <td>{{ ab.course_name }}</td>
+                    <td style="font-weight: 600; color: {% if ab.attendance_pct >= 90 %}var(--success){% elif ab.attendance_pct >= 75 %}#f59e0b{% else %}var(--danger){% endif %};">{{ "%.1f"|format(ab.attendance_pct) }}%</td>
+                    <td>{{ ab.scheduled_classes }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" style="text-align: center; color: var(--text-muted);">No attendance breakdown available.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Tab: Assessments -->
+<div id="tab-assessments" class="tab-content">
+    <div style="display: grid; grid-template-columns: 1fr 3fr; gap: 1.5rem;">
+        <div class="table-card" style="padding: 1.25rem;">
+            <h4 style="margin: 0 0 1rem 0; font-size: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; color: var(--text-main);">Summary</h4>
+            <div style="display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem;">
+                <div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted);">Total Conducted</div>
+                    <div style="font-size: 1.5rem; font-weight: 700;">{{ assessments.total_assessments }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted);">Average Score</div>
+                    <div style="font-size: 1.5rem; font-weight: 700;">{{ "%.1f"|format(assessments.avg_score) }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted);">Highest / Lowest</div>
+                    <div style="font-size: 1.25rem; font-weight: 700; color: var(--success);">{{ "%.1f"|format(assessments.highest_score) }} <span style="color: var(--text-muted); font-weight: 400; font-size: 0.9rem;">/</span> <span style="color: var(--danger);">{{ "%.1f"|format(assessments.lowest_score) }}</span></div>
+                </div>
+                <div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted);">Pass Percentage</div>
+                    <div style="font-size: 1.5rem; font-weight: 700; color: var(--success);">{{ "%.1f"|format(assessments.pass_pct) }}%</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="table-card">
+            <table class="report-table">
+                <thead>
+                    <tr>
+                        <th>Batch Code</th>
+                        <th>Batch Name</th>
+                        <th>Course</th>
+                        <th>Conducted</th>
+                        <th>Average Score</th>
+                        <th>Highest Score</th>
+                        <th>Lowest Score</th>
+                        <th>Pass %</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bp in assessments.batch_performance %}
+                    <tr>
+                        <td><strong>{{ bp.batch_code }}</strong></td>
+                        <td>{{ bp.batch_name }}</td>
+                        <td>{{ bp.course_name }}</td>
+                        <td>{{ bp.total }}</td>
+                        <td>{{ "%.1f"|format(bp.avg_marks) }}</td>
+                        <td style="color: var(--success); font-weight: 600;">{{ "%.1f"|format(bp.max_marks) }}</td>
+                        <td style="color: var(--danger);">{{ "%.1f"|format(bp.min_marks) }}</td>
+                        <td style="font-weight: 600; color: var(--success);">{{ "%.1f"|format(bp.pass_pct) }}%</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" style="text-align: center; color: var(--text-muted);">No assessment data available.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Tab: Schedule Changes -->
+<div id="tab-schedule" class="tab-content">
+    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <!-- Cancelled Sessions -->
+        <div class="table-card" style="padding: 1.25rem;">
+            <h4 style="margin: 0 0 1rem 0; font-size: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; color: var(--text-main);">Cancelled Class Sessions</h4>
+            <table class="report-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Batch Code</th>
+                        <th>Batch Name</th>
+                        <th>Slot Type</th>
+                        <th>Cancellation Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in schedule_changes.cancelled_sessions %}
+                    <tr>
+                        <td>{{ c.session_date }}</td>
+                        <td><strong>{{ c.batch_code }}</strong></td>
+                        <td>{{ c.batch_name }}</td>
+                        <td>{{ c.slot_type }}</td>
+                        <td style="color: var(--danger); font-style: italic;">{{ c.cancellation_reason or 'No reason provided' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--text-muted);">No sessions cancelled.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Substitutions -->
+        <div class="table-card" style="padding: 1.25rem;">
+            <h4 style="margin: 0 0 1rem 0; font-size: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; color: var(--text-main);">Trainer Substitutions</h4>
+            <table class="report-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Batch Code</th>
+                        <th>Batch Name</th>
+                        <th>Slot Type</th>
+                        <th>Original Trainer</th>
+                        <th>Substitute Trainer</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in schedule_changes.substitutions %}
+                    <tr>
+                        <td>{{ s.session_date }}</td>
+                        <td><strong>{{ s.batch_code }}</strong></td>
+                        <td>{{ s.batch_name }}</td>
+                        <td>{{ s.slot_type }}</td>
+                        <td>{{ s.original_trainer or 'Unassigned' }}</td>
+                        <td><span class="badge badge-substitute">{{ s.substitute_trainer }}</span></td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-muted);">No trainer substitutions.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Extensions -->
+        <div class="table-card" style="padding: 1.25rem;">
+            <h4 style="margin: 0 0 1rem 0; font-size: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; color: var(--text-main);">Batch Schedule Extensions</h4>
+            <table class="report-table">
+                <thead>
+                    <tr>
+                        <th>Batch Code</th>
+                        <th>Batch Name</th>
+                        <th>Course</th>
+                        <th>Original End Date</th>
+                        <th>Extension (Days)</th>
+                        <th>Updated End Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in schedule_changes.extensions %}
+                    <tr>
+                        <td><strong>{{ e.batch_code }}</strong></td>
+                        <td>{{ e.batch_name }}</td>
+                        <td>{{ e.course_name }}</td>
+                        <td>{{ e.start_date }} (original)</td>
+                        <td style="color: var(--danger); font-weight: 600;">+{{ e.extension_days }} days</td>
+                        <td style="color: var(--success); font-weight: 600;">{{ e.end_date }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-muted);">No schedule extensions.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+    </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Tab switching logic
+    function switchTab(evt, tabId) {
+        // Declare all variables
+        var i, tabcontent, tablinks;
+
+        // Get all elements with class="tab-content" and hide them
+        tabcontent = document.getElementsByClassName("tab-content");
+        for (i = 0; i < tabcontent.length; i++) {
+            tabcontent[i].classList.remove("active");
+        }
+
+        // Get all elements with class="tab-btn" and remove the class "active"
+        tablinks = document.getElementsByClassName("tab-btn");
+        for (i = 0; i < tablinks.length; i++) {
+            tablinks[i].classList.remove("active");
+        }
+
+        // Show the current tab, and add an "active" class to the button that opened the tab
+        document.getElementById(tabId).classList.add("active");
+        evt.currentTarget.classList.add("active");
+        
+        // Update export links dynamically to match selected tab
+        var exportType = "summary";
+        if (tabId === "tab-batches") exportType = "batches";
+        else if (tabId === "tab-trainers") exportType = "trainers";
+        else if (tabId === "tab-students") exportType = "students";
+        else if (tabId === "tab-attendance") exportType = "attendance";
+        else if (tabId === "tab-assessments") exportType = "assessments";
+        
+        var csvBtn = document.getElementById("btnExportCSV");
+        var excelBtn = document.getElementById("btnExportExcel");
+        
+        if (csvBtn) {
+            var csvUrl = new URL(csvBtn.href, window.location.origin);
+            csvUrl.searchParams.set("type", exportType);
+            csvBtn.href = csvUrl.pathname + csvUrl.search;
+        }
+        if (excelBtn) {
+            var excelUrl = new URL(excelBtn.href, window.location.origin);
+            excelUrl.searchParams.set("type", exportType);
+            excelBtn.href = excelUrl.pathname + excelUrl.search;
+        }
+    }
+
+    // Chart.js initialization
+    {% if has_data %}
+    document.addEventListener("DOMContentLoaded", function() {
+        // 1. Attendance Trend Chart
+        var attCtx = document.getElementById('attendanceTrendChart').getContext('2d');
+        var attLabels = {{ attendance_trend.labels|tojson }};
+        var attData = {{ attendance_trend.data|tojson }};
+        
+        if (attLabels.length === 0) {
+            attLabels = ["No Data"];
+            attData = [0];
+        }
+
+        new Chart(attCtx, {
+            type: 'line',
+            data: {
+                labels: attLabels,
+                datasets: [{
+                    label: 'Attendance Rate',
+                    data: attData,
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.3,
+                    fill: true,
+                    pointBackgroundColor: '#2563eb'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        min: 0,
+                        max: 100,
+                        grid: { color: '#334155' },
+                        ticks: { color: '#94a3b8' }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#94a3b8' }
+                    }
+                }
+            }
+        });
+
+        // 2. Enrollment Trend Chart
+        var enrCtx = document.getElementById('enrollmentTrendChart').getContext('2d');
+        var enrLabels = {{ enrollment_trend.labels|tojson }};
+        var enrData = {{ enrollment_trend.data|tojson }};
+
+        if (enrLabels.length === 0) {
+            enrLabels = ["No Data"];
+            enrData = [0];
+        }
+
+        new Chart(enrCtx, {
+            type: 'bar',
+            data: {
+                labels: enrLabels,
+                datasets: [{
+                    label: 'New Enrollments',
+                    data: enrData,
+                    backgroundColor: 'rgba(167, 139, 250, 0.6)',
+                    borderColor: '#a78bfa',
+                    borderWidth: 1,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: '#334155' },
+                        ticks: { stepSize: 1, color: '#94a3b8' }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#94a3b8' }
+                    }
+                }
+            }
+        });
+    });
+    {% endif %}
+</script>
+{% endblock %}

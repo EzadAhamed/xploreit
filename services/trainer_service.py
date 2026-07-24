@@ -434,6 +434,18 @@ def get_trainer_availabilities(trainer_id):
     return db_get_trainer_availabilities(trainer_id)
 
 
+def _trigger_batch_schedules_update():
+    try:
+        from services.batch_service import BatchService
+        bs = BatchService()
+        batches = bs.get_all_batches()
+        for b in batches:
+            if b.get("status") in ("Upcoming", "In Progress"):
+                bs.check_and_update_batch_schedules(b["batch_id"])
+    except Exception as e:
+        logger.error(f"Failed to auto-update batch schedules: {e}")
+
+
 def create_trainer_availability(trainer_id, date_str, status, availability_type, duration_type, time_slot, start_time, end_time, description, created_by="SystemAdmin"):
     """
     Create an availability record (status = 0 for Unavailable, 1 for Available).
@@ -458,6 +470,7 @@ def create_trainer_availability(trainer_id, date_str, status, availability_type,
     success = db_create_trainer_availability(trainer_id, date_str, status, availability_type, duration_type, time_slot, start_time, end_time, description, created_by)
     if success:
         logger.info(f"Recorded availability for trainer {trainer_id} on {date_str}: status={status}")
+        _trigger_batch_schedules_update()
         return True, "Availability record created successfully."
     return False, "Failed to create availability record."
 
@@ -472,6 +485,7 @@ def update_trainer_availability(availability_id, status, availability_type, dura
     success = db_update_trainer_availability_record(availability_id, status, availability_type, duration_type, time_slot, start_time, end_time, description, updated_by)
     if success:
         logger.info(f"Updated availability record ID {availability_id}")
+        _trigger_batch_schedules_update()
         return True, "Availability record updated successfully."
     return False, "Failed to update availability record."
 
@@ -481,6 +495,7 @@ def delete_trainer_availability(availability_id):
     success = db_delete_trainer_availability(availability_id)
     if success:
         logger.info(f"Deleted availability record ID {availability_id}")
+        _trigger_batch_schedules_update()
         return True, "Availability record deleted successfully."
     return False, "Failed to delete availability record."
 
@@ -515,6 +530,7 @@ def populate_calendar_holidays_if_needed(year):
                 inserted_count += 1
         if inserted_count > 0:
             logger.info(f"Automatically populated {inserted_count} public holidays for year {year}")
+            _trigger_batch_schedules_update()
         return True, f"Imported {inserted_count} public holidays for year {year}."
     except Exception as e:
         logger.error(f"Failed to populate holidays for year {year}: {e}")
@@ -540,6 +556,7 @@ def create_calendar_event(date_str, event_type, description, created_by="SystemA
     success = db_create_calendar_event(date_str, event_type, description, created_by)
     if success:
         logger.info(f"Created calendar event on {date_str}: {event_type}")
+        _trigger_batch_schedules_update()
         return True, "Calendar event created successfully."
     return False, "Failed to create calendar event."
 
@@ -549,5 +566,6 @@ def delete_calendar_event(event_id):
     success = db_delete_calendar_event(event_id)
     if success:
         logger.info(f"Deleted calendar event ID {event_id}")
+        _trigger_batch_schedules_update()
         return True, "Calendar event deleted successfully."
     return False, "Failed to delete calendar event."
