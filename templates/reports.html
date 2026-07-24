@@ -494,7 +494,6 @@
             <label for="trainer_id">Trainer</label>
             <select name="trainer_id" id="trainer_id" class="filter-select">
                 <option value="">All Trainers</option>
-                {% align_trainer = selected_trainer_id %}
                 {% for t in filter_options.trainers %}
                     <option value="{{ t.trainer_id }}" {% if t.trainer_id == selected_trainer_id %}selected{% endif %}>{{ t.full_name }}</option>
                 {% endfor %}
