@@ -74,3 +74,17 @@
 2026-07-24 16:19:53,943 - INFO - Recorded availability for trainer 86 on 2026-10-06: status=0
 2026-07-24 16:19:54,317 - INFO - Successfully created trainer: name='Sub Trainer', email='sub@test.com'
 2026-07-24 16:19:54,347 - INFO - Recorded availability for trainer 86 on 2026-10-07: status=0
+2026-07-24 16:43:14,213 - INFO - Successfully created trainer: name='Python Expert', email='pyexpert@example.com'
+2026-07-24 16:43:15,614 - INFO - Successfully created trainer: name='Trainer Python', email='py_trainer@test.com'
+2026-07-24 16:43:15,633 - INFO - Successfully created trainer: name='Trainer Java', email='jv_trainer@test.com'
+2026-07-24 16:43:16,502 - INFO - Successfully created trainer: name='Main Trainer', email='main@test.com'
+2026-07-24 16:43:16,643 - INFO - Recorded availability for trainer 95 on 2026-10-06: status=0
+2026-07-24 16:43:16,834 - INFO - Successfully created trainer: name='Sub Trainer', email='sub@test.com'
+2026-07-24 16:43:16,854 - INFO - Recorded availability for trainer 95 on 2026-10-07: status=0
+2026-07-24 16:43:50,091 - INFO - Successfully created trainer: name='Python Expert', email='pyexpert@example.com'
+2026-07-24 16:43:51,610 - INFO - Successfully created trainer: name='Trainer Python', email='py_trainer@test.com'
+2026-07-24 16:43:51,632 - INFO - Successfully created trainer: name='Trainer Java', email='jv_trainer@test.com'
+2026-07-24 16:43:52,272 - INFO - Successfully created trainer: name='Main Trainer', email='main@test.com'
+2026-07-24 16:43:52,365 - INFO - Recorded availability for trainer 100 on 2026-10-06: status=0
+2026-07-24 16:43:52,519 - INFO - Successfully created trainer: name='Sub Trainer', email='sub@test.com'
+2026-07-24 16:43:52,535 - INFO - Recorded availability for trainer 100 on 2026-10-07: status=0

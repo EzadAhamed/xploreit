@@ -107,13 +107,14 @@ class TestStudentRegister(unittest.TestCase):
         self.assertEqual(batch["enrolled_count"], 1)
 
     def test_second_registration_without_batch_holds(self):
-        """Subsequent course registration without a batch must automatically go on 'hold'."""
-        # Create first registration (active)
+        """Subsequent course registration without a batch must automatically go on 'hold' only if another registration is assigned a batch."""
+        # Create first registration (assigned to batch)
         self.register_service.create_registration(
             student_id=self.student_id,
             course_id=self.course1_id,
             enrollment_date="2026-07-23",
-            status="registered"
+            status="registered",
+            batch_id=self.batch1_id
         )
 
         # Create second registration without batch
@@ -126,19 +127,20 @@ class TestStudentRegister(unittest.TestCase):
         self.assertTrue(res2["success"])
         
         reg2 = self.register_service.get_registration_by_id(res2["register_id"])
-        self.assertEqual(reg2["status"], "hold") # forced hold
+        self.assertEqual(reg2["status"], "hold") # forced hold because first registration has batch_id
 
     def test_second_registration_transitions(self):
         """Subsequent registration should transition from hold to assigned when batch is allocated."""
-        # First registration
+        # First registration (assigned to batch)
         self.register_service.create_registration(
             student_id=self.student_id,
             course_id=self.course1_id,
             enrollment_date="2026-07-23",
-            status="registered"
+            status="registered",
+            batch_id=self.batch1_id
         )
 
-        # Second registration - starts on hold
+        # Second registration - starts on hold because first is active in a batch
         res2 = self.register_service.create_registration(
             student_id=self.student_id,
             course_id=self.course2_id,
@@ -161,11 +163,11 @@ class TestStudentRegister(unittest.TestCase):
         self.assertEqual(reg2["status"], "assigned")
         self.assertEqual(reg2["batch_id"], self.batch1_id)
         
-        # Batch enrolled_count should be 1
+        # Batch enrolled_count should be 2 (first registration also has batch1_id)
         batch = self.batch_model.get_batch_by_id(self.batch1_id)
-        self.assertEqual(batch["enrolled_count"], 1)
+        self.assertEqual(batch["enrolled_count"], 2)
 
-        # Remove batch -> should transition back to hold
+        # Remove batch -> should transition back to hold since the first is still assigned
         self.register_service.update_registration(
             register_id=register_id,
             student_id=self.student_id,
@@ -177,9 +179,9 @@ class TestStudentRegister(unittest.TestCase):
         reg2_updated = self.register_service.get_registration_by_id(register_id)
         self.assertEqual(reg2_updated["status"], "hold")
         
-        # Batch enrolled_count should be 0
+        # Batch enrolled_count should be 1
         batch = self.batch_model.get_batch_by_id(self.batch1_id)
-        self.assertEqual(batch["enrolled_count"], 0)
+        self.assertEqual(batch["enrolled_count"], 1)
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,9 +28,17 @@ class StudentRegisterService:
         # Check if student already has other registrations
         existing_regs = self.model.get_registrations_by_student(student_id)
         if len(existing_regs) > 0:
-            # Subsequent course registration: must be hold until batch is assigned
+            # Check if student is actively assigned to a batch in any of their registrations
+            has_assigned_batch = any(r.get('batch_id') is not None for r in existing_regs) or (batch_id is not None)
+            
+            # Subsequent course registration: must be hold only if they are already assigned to another batch
             if status in ['registered', 'registed', 'hold', 'assigned']:
-                status = 'assigned' if batch_id else 'hold'
+                if batch_id:
+                    status = 'assigned'
+                elif has_assigned_batch:
+                    status = 'hold'
+                else:
+                    status = 'registered'
         else:
             # First registration: auto-set status if batch is allocated
             if batch_id and status in ['registered', 'registed']:
@@ -77,9 +85,17 @@ class StudentRegisterService:
         other_regs = [r for r in existing_regs if r['register_id'] != register_id]
 
         if len(other_regs) > 0:
-            # Subsequent course registration: must be hold until batch is assigned
+            # Check if student is actively assigned to a batch in any other registrations
+            has_assigned_batch = any(r.get('batch_id') is not None for r in other_regs) or (batch_id is not None)
+            
+            # Subsequent course registration: must be hold only if they are already assigned to another batch
             if status in ['registered', 'registed', 'hold', 'assigned']:
-                status = 'assigned' if batch_id else 'hold'
+                if batch_id:
+                    status = 'assigned'
+                elif has_assigned_batch:
+                    status = 'hold'
+                else:
+                    status = 'registered'
         else:
             # First registration: auto-set status if batch is allocated
             if batch_id and status in ['registered', 'registed']:
