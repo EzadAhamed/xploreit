@@ -235,7 +235,7 @@
                     <option value="">-- Select Course --</option>
                     {% for c in courses %}
                     <option value="{{ c.id }}" {% if batch.course_id|string==c.id|string %}selected{% endif %}>
-                        {{ c.course_name }} ({{ c.duration_hours }} hrs)
+                        {{ c.course_name }} ({{ c.duration_days }} days)
                     </option>
                     {% endfor %}
                 </select>
@@ -293,6 +293,7 @@
             <div class="form-group">
                 <label for="start_date">Start Date <span class="required-star">*</span></label>
                 <input type="date" id="start_date" name="start_date" value="{{ batch.start_date or '' }}" required>
+                <span class="hint-text">System recommendation: Start batches on a Monday.</span>
             </div>
 
             <!-- End Date -->

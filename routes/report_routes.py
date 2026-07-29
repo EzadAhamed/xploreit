@@ -3,7 +3,7 @@ import io
 import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash, Response
 from services.report_service import ReportService
-from services.seed_report_data import seed_demo_report_data
+
 
 report_bp = Blueprint("reports", __name__)
 report_service = ReportService()
@@ -71,15 +71,6 @@ def view_reports():
         years_list=years_list
     )
 
-@report_bp.route("/reports/seed", methods=["POST"])
-def seed_data():
-    try:
-        seed_demo_report_data()
-        flash("Demo report data seeded successfully for July 2026!", "success")
-    except Exception as e:
-        flash(f"Error seeding demo data: {e}", "error")
-        
-    return redirect(url_for("reports.view_reports", year=2026, month=7))
 
 @report_bp.route("/reports/export/csv", methods=["GET"])
 def export_csv():

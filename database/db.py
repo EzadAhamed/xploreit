@@ -35,7 +35,7 @@ def run_batch_sessions_migration():
     # Get all batches
     try:
         batches = cursor.execute("""
-            SELECT b.batch_id, b.start_date, b.slot_type, b.trainer_id, c.duration_hours
+            SELECT b.batch_id, b.start_date, b.slot_type, b.trainer_id, c.duration_days
             FROM batch b
             JOIN Course c ON b.course_id = c.id
         """).fetchall()
@@ -69,17 +69,15 @@ def run_batch_sessions_migration():
         except (ValueError, TypeError):
             continue
             
-        duration_hours = b["duration_hours"] or 40
+        duration_days = b["duration_days"] or 40
         slot_type = b["slot_type"]
         
         if "Weekend" in slot_type:
-            daily_hours = 6.0
             is_weekend_slot = True
         else:
-            daily_hours = 2.0
             is_weekend_slot = False
             
-        total_sessions = math.ceil(duration_hours / daily_hours)
+        total_sessions = duration_days + 5
         current_date = start_date
         sessions_counted = 0
         
@@ -115,6 +113,21 @@ def run_batch_sessions_migration():
 
 def initialize_database():
     """Create database tables from schema.sql"""
+
+    # Check if database needs schema update (migration)
+    if os.path.exists(DB_PATH):
+        try:
+            import sqlite3
+            conn = sqlite3.connect(DB_PATH)
+            cur = conn.cursor()
+            cur.execute("PRAGMA table_info(Course)")
+            columns = [row[1] for row in cur.fetchall()]
+            conn.close()
+            if "duration_hours" in columns:
+                print("Old schema detected. Re-initializing database...")
+                os.remove(DB_PATH)
+        except Exception as e:
+            print(f"Error checking schema: {e}")
 
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()

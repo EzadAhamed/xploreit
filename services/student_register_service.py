@@ -55,6 +55,9 @@ class StudentRegisterService:
             created_by=created_by
         )
 
+        if new_id:
+            self.model.sync_registration_statuses(student_id)
+
         if batch_id:
             self.batch_model.increment_enrolled_count(batch_id)
 
@@ -122,6 +125,8 @@ class StudentRegisterService:
         if not success:
             raise ValueError("Failed to update registration database record.")
 
+        self.model.sync_registration_statuses(student_id)
+
         # Sync batch enrolled counts if batch allocation changed
         if old_batch_id != batch_id:
             if old_batch_id:
@@ -142,10 +147,14 @@ class StudentRegisterService:
             raise ValueError("Registration record not found.")
 
         old_batch_id = existing.get('batch_id')
+        student_id = existing.get('student_id')
 
         success = self.model.delete_registration(register_id)
         if not success:
             raise ValueError("Failed to delete registration record.")
+
+        if student_id:
+            self.model.sync_registration_statuses(student_id)
 
         if old_batch_id:
             self.batch_model.decrement_enrolled_count(old_batch_id)

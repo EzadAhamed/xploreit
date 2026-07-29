@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS Course (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     course_name TEXT NOT NULL UNIQUE,
     technology_stack TEXT NOT NULL,
-    duration_hours INTEGER NOT NULL CHECK(duration_hours > 0),
+    duration_days INTEGER NOT NULL CHECK(duration_days > 0),
     description TEXT,
     status TEXT NOT NULL DEFAULT 'Active' CHECK(status IN ('Active', 'Inactive')),
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

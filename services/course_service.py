@@ -11,7 +11,7 @@ class CourseService:
         self,
         course_name,
         technology_stack,
-        duration_hours,
+        duration_days,
         description,
         status,
         created_by
@@ -24,11 +24,11 @@ class CourseService:
             raise ValueError("Technology Stack is required.")
 
         try:
-            duration_hours = int(duration_hours)
+            duration_days = int(duration_days)
         except (ValueError, TypeError):
             raise ValueError("Duration must be a valid number.")
 
-        if duration_hours <= 0:
+        if duration_days <= 0:
             raise ValueError("Duration must be greater than zero.")
 
         if status not in ("Active", "Inactive"):
@@ -40,7 +40,7 @@ class CourseService:
         new_id = self.course_model.create_course(
             course_name,
             technology_stack,
-            duration_hours,
+            duration_days,
             description,
             status,
             created_by
@@ -81,7 +81,7 @@ class CourseService:
         course_id,
         course_name,
         technology_stack,
-        duration_hours,
+        duration_days,
         description,
         status,
         updated_by
@@ -101,11 +101,11 @@ class CourseService:
             raise ValueError("Technology stack is required.")
 
         try:
-            duration_hours = int(duration_hours)
+            duration_days = int(duration_days)
         except (ValueError, TypeError):
             raise ValueError("Duration must be a valid number.")
 
-        if duration_hours <= 0:
+        if duration_days <= 0:
             raise ValueError("Duration must be positive.")
 
         if status not in ("Active", "Inactive"):
@@ -119,7 +119,7 @@ class CourseService:
            course_id,
            course_name,
            technology_stack,
-           duration_hours,
+           duration_days,
            description,
            status,
            updated_by

@@ -45,7 +45,7 @@ class TestStudentRegister(unittest.TestCase):
         self.course1_id = self.course_model.create_course(
             course_name="Course One",
             technology_stack="Python",
-            duration_hours=40,
+            duration_days=40,
             description="Test Description 1",
             status="Active",
             created_by="Tester"
@@ -53,20 +53,20 @@ class TestStudentRegister(unittest.TestCase):
         self.course2_id = self.course_model.create_course(
             course_name="Course Two",
             technology_stack="Java",
-            duration_hours=40,
+            duration_days=40,
             description="Test Description 2",
             status="Active",
             created_by="Tester"
         )
 
-        # Create dummy batch
+        # Create dummy batch (starts on Monday 2026-08-03)
         self.batch1_id = self.batch_model.create_batch(
             batch_code="BTH-001",
             batch_name="Batch One",
             course_id=self.course1_id,
             trainer_id=None,
-            start_date="2026-08-01",
-            end_date="2026-08-30",
+            start_date="2026-08-03",
+            end_date="2026-10-02",
             slot_type="Weekday Morning (9:30 AM - 11:30 AM)",
             mode="Offline",
             max_capacity=20,
@@ -182,6 +182,84 @@ class TestStudentRegister(unittest.TestCase):
         # Batch enrolled_count should be 1
         batch = self.batch_model.get_batch_by_id(self.batch1_id)
         self.assertEqual(batch["enrolled_count"], 1)
+
+    def test_multiple_courses_status_sync(self):
+        """
+        Verify status transitions for dual registration:
+        1. Both registered: status is 'registered' for both.
+        2. Assign Course A: Course A status is 'assigned', Course B becomes 'hold'.
+        3. Assign Course B: both statuses are 'assigned'.
+        4. Unassign Course A: Course A becomes 'hold', Course B remains 'assigned'.
+        5. Unassign Course B: both return to 'registered'.
+        """
+        # 1. Register student in both courses
+        res_a = self.register_service.create_registration(
+            student_id=self.student_id,
+            course_id=self.course1_id,
+            enrollment_date="2026-07-23",
+            status="registered"
+        )
+        res_b = self.register_service.create_registration(
+            student_id=self.student_id,
+            course_id=self.course2_id,
+            enrollment_date="2026-07-23",
+            status="registered"
+        )
+        
+        reg_a = self.register_service.get_registration_by_id(res_a["register_id"])
+        reg_b = self.register_service.get_registration_by_id(res_b["register_id"])
+        self.assertEqual(reg_a["status"], "registered")
+        self.assertEqual(reg_b["status"], "registered")
+
+        # 2. Assign Course A to batch
+        self.batch_model.assign_students_to_batch(self.batch1_id, [self.student_id], self.course1_id)
+        
+        reg_a = self.register_service.get_registration_by_id(res_a["register_id"])
+        reg_b = self.register_service.get_registration_by_id(res_b["register_id"])
+        self.assertEqual(reg_a["status"], "assigned")
+        self.assertEqual(reg_b["status"], "hold")
+
+        # 3. Assign Course B to batch (using second registration update)
+        self.register_service.update_registration(
+            register_id=res_b["register_id"],
+            student_id=self.student_id,
+            course_id=self.course2_id,
+            enrollment_date="2026-07-23",
+            status="hold",
+            batch_id=self.batch1_id
+        )
+        reg_a = self.register_service.get_registration_by_id(res_a["register_id"])
+        reg_b = self.register_service.get_registration_by_id(res_b["register_id"])
+        self.assertEqual(reg_a["status"], "assigned")
+        self.assertEqual(reg_b["status"], "assigned")
+
+        # 4. Unassign Course A
+        self.register_service.update_registration(
+            register_id=res_a["register_id"],
+            student_id=self.student_id,
+            course_id=self.course1_id,
+            enrollment_date="2026-07-23",
+            status="assigned",
+            batch_id=None
+        )
+        reg_a = self.register_service.get_registration_by_id(res_a["register_id"])
+        reg_b = self.register_service.get_registration_by_id(res_b["register_id"])
+        self.assertEqual(reg_a["status"], "hold")
+        self.assertEqual(reg_b["status"], "assigned")
+
+        # 5. Unassign the other course too
+        self.register_service.update_registration(
+            register_id=res_b["register_id"],
+            student_id=self.student_id,
+            course_id=self.course2_id,
+            enrollment_date="2026-07-23",
+            status="assigned",
+            batch_id=None
+        )
+        reg_a = self.register_service.get_registration_by_id(res_a["register_id"])
+        reg_b = self.register_service.get_registration_by_id(res_b["register_id"])
+        self.assertEqual(reg_a["status"], "registered")
+        self.assertEqual(reg_b["status"], "registered")
 
 if __name__ == "__main__":
     unittest.main()

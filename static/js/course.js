@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const courseForm = document.getElementById('courseForm');
     if (courseForm) {
         courseForm.addEventListener('submit', function (e) {
-            const durationInput = document.getElementById('duration_hours');
+            const durationInput = document.getElementById('duration_days');
             if (durationInput) {
                 const duration = parseInt(durationInput.value, 10);
                 if (isNaN(duration) || duration <= 0) {

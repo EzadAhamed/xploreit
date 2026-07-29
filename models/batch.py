@@ -57,7 +57,7 @@ class BatchModel:
                 b.description, b.created_at, b.updated_at, b.created_by, b.updated_by,
                 c.course_name,
                 c.technology_stack,
-                c.duration_hours AS course_duration,
+                c.duration_days AS course_duration,
                 t.full_name AS trainer_name,
                 t.email AS trainer_email,
                 t.skills AS trainer_skills
@@ -118,7 +118,7 @@ class BatchModel:
                 b.description, b.created_at, b.updated_at, b.created_by, b.updated_by,
                 c.course_name,
                 c.technology_stack,
-                c.duration_hours AS course_duration,
+                c.duration_days AS course_duration,
                 t.full_name AS trainer_name,
                 t.email AS trainer_email,
                 t.skills AS trainer_skills
@@ -437,6 +437,13 @@ class BatchModel:
                 WHERE student_id IN ({placeholders}) AND course_id = ?
             ''', [batch_id] + student_ids + [course_id])
             conn.commit()
+            
+            # Sync registration statuses for all modified students
+            from models.student_register import StudentRegisterModel
+            reg_model = StudentRegisterModel()
+            for s_id in student_ids:
+                reg_model.sync_registration_statuses(s_id)
+                
             return True
         finally:
             conn.close()
@@ -445,6 +452,20 @@ class BatchModel:
         conn = self.get_connection()
         try:
             cursor = conn.cursor()
+            # Fetch affected students before clearing association
+            if exclude_student_ids:
+                placeholders = ','.join('?' for _ in exclude_student_ids)
+                cursor.execute(f'''
+                    SELECT DISTINCT student_id FROM student_register
+                    WHERE batch_id = ? AND student_id NOT IN ({placeholders})
+                ''', [batch_id] + exclude_student_ids)
+            else:
+                cursor.execute('''
+                    SELECT DISTINCT student_id FROM student_register
+                    WHERE batch_id = ?
+                ''', (batch_id,))
+            affected_students = [row[0] for row in cursor.fetchall()]
+
             if exclude_student_ids:
                 placeholders = ','.join('?' for _ in exclude_student_ids)
                 cursor.execute(f'''
@@ -463,6 +484,13 @@ class BatchModel:
                     WHERE batch_id = ?
                 ''', (batch_id,))
             conn.commit()
+
+            # Sync registration statuses for all affected students
+            from models.student_register import StudentRegisterModel
+            reg_model = StudentRegisterModel()
+            for s_id in affected_students:
+                reg_model.sync_registration_statuses(s_id)
+
             return True
         finally:
             conn.close()

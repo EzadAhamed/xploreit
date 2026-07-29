@@ -14,16 +14,16 @@ class CourseModel:
         return conn
 
     
-    def create_course(self, course_name, technology_stack, duration_hours,
+    def create_course(self, course_name, technology_stack, duration_days,
                       description, status="Active", created_by=None):
         conn = self.get_connection()
         cur = conn.cursor()
         cur.execute("""
             INSERT INTO Course(
-                course_name,technology_stack,duration_hours,
+                course_name,technology_stack,duration_days,
                 description,status,created_by
             ) VALUES(?,?,?,?,?,?)
-        """, (course_name, technology_stack, duration_hours,
+        """, (course_name, technology_stack, duration_days,
               description, status, created_by))
         conn.commit()
         new_id = cur.lastrowid
@@ -63,16 +63,16 @@ class CourseModel:
 
     
     def update_course(self, course_id, course_name, technology_stack,
-                      duration_hours, description, status, updated_by):
+                      duration_days, description, status, updated_by):
         conn = self.get_connection()
         cur = conn.cursor()
         cur.execute("""
         UPDATE Course
-        SET course_name=?,technology_stack=?,duration_hours=?,
+        SET course_name=?,technology_stack=?,duration_days=?,
             description=?,status=?,updated_at=CURRENT_TIMESTAMP,
             updated_by=?
         WHERE id=?
-        """,(course_name,technology_stack,duration_hours,
+        """,(course_name,technology_stack,duration_days,
              description,status,updated_by,course_id))
         conn.commit()
         ok = cur.rowcount>0
@@ -136,9 +136,9 @@ class CourseModel:
         if technology:
             sql+=" AND technology_stack=?"; params.append(technology)
         if min_duration is not None:
-            sql+=" AND duration_hours>=?"; params.append(min_duration)
+            sql+=" AND duration_days>=?"; params.append(min_duration)
         if max_duration is not None:
-            sql+=" AND duration_hours<=?"; params.append(max_duration)
+            sql+=" AND duration_days<=?"; params.append(max_duration)
         if keyword:
             sql+=" AND (course_name LIKE ? OR technology_stack LIKE ? OR description LIKE ?)"
             like = f"%{keyword}%"
@@ -162,7 +162,7 @@ class CourseModel:
             "total_courses":cur.execute("SELECT COUNT(*) FROM Course").fetchone()[0],
             "active_courses":cur.execute("SELECT COUNT(*) FROM Course WHERE status='Active'").fetchone()[0],
             "inactive_courses":cur.execute("SELECT COUNT(*) FROM Course WHERE status='Inactive'").fetchone()[0],
-            "average_duration":cur.execute("SELECT AVG(duration_hours) FROM Course").fetchone()[0]
+            "average_duration":cur.execute("SELECT AVG(duration_days) FROM Course").fetchone()[0]
         }
         conn.close()
         return stats
