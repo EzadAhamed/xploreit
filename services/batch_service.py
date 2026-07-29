@@ -58,7 +58,7 @@ class BatchService:
         if not course:
             raise ValueError("Course not found.")
 
-        duration_hours = course.get("duration_hours", 40)
+        duration_days = course.get("duration_days", 40)
 
         # Retrieve public holidays
         holidays = set()
@@ -70,15 +70,13 @@ class BatchService:
         except Exception:
             holidays = set()
 
-        # Determine hours per session and active days
+        # Determine active days
         if "Weekend" in slot_type:
-            daily_hours = 6.0
             is_weekend_slot = True
         else:
-            daily_hours = 2.0
             is_weekend_slot = False
 
-        total_sessions = math.ceil(duration_hours / daily_hours)
+        total_sessions = duration_days + 5
         current_date = start_date
         sessions_counted = 0
 
@@ -128,6 +126,36 @@ class BatchService:
             "end_date": end_date_str,
             "project_date": project_date_str
         }
+
+    def suggest_start_date(self, course_id):
+        """
+        Suggests the next available Monday for a batch start date.
+        If a previous batch exists, starts from latest_end_date + 1 day.
+        Otherwise starts from today.
+        """
+        try:
+            course_id = int(course_id)
+        except (ValueError, TypeError):
+            raise ValueError("Valid Course must be selected.")
+            
+        batches = self.batch_model.get_all_batches(course_id=course_id)
+        valid_batches = [b for b in batches if b.get("end_date")]
+        
+        if valid_batches:
+            latest_batch = max(valid_batches, key=lambda b: b["end_date"])
+            latest_end_date_str = latest_batch["end_date"]
+            try:
+                latest_end_date = datetime.datetime.strptime(latest_end_date_str, "%Y-%m-%d").date()
+                search_start = latest_end_date + datetime.timedelta(days=1)
+            except ValueError:
+                search_start = datetime.date.today()
+        else:
+            search_start = datetime.date.today()
+            
+        # Find next Monday (inclusive of search_start)
+        days_ahead = (0 - search_start.weekday()) % 7
+        suggested_date = search_start + datetime.timedelta(days=days_ahead)
+        return suggested_date.strftime("%Y-%m-%d")
 
     def get_trainers_for_course(self, course_id, slot_type=None, start_date=None, end_date=None, exclude_batch_id=None):
         course = self.course_model.get_course_by_id(course_id)
@@ -355,15 +383,13 @@ class BatchService:
         except ValueError:
             raise ValueError("Invalid start date format. Expected YYYY-MM-DD.")
 
-        # Determine daily hours & weekend flag
+        # Determine weekend flag
         if "Weekend" in slot_type:
-            daily_hours = 6.0
             is_weekend_slot = True
         else:
-            daily_hours = 2.0
             is_weekend_slot = False
 
-        total_sessions = math.ceil(course.get("duration_hours", 40) / daily_hours)
+        total_sessions = course.get("duration_days", 40) + 5
         
         # Fetch public holidays to skip
         holidays = set()
@@ -646,15 +672,13 @@ class BatchService:
             # Delete all Scheduled sessions
             self.batch_model.delete_future_scheduled_sessions(batch_id, "1970-01-01")
             
-            # Determine daily hours & weekend flag
+            # Determine weekend flag
             if "Weekend" in slot_type:
-                daily_hours = 6.0
                 is_weekend_slot = True
             else:
-                daily_hours = 2.0
                 is_weekend_slot = False
 
-            total_sessions = math.ceil(course.get("duration_hours", 40) / daily_hours)
+            total_sessions = course.get("duration_days", 40) + 5
             remaining_sessions = max(0, total_sessions - past_count)
             
             # Fetch public holidays to skip

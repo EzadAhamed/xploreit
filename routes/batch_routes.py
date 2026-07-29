@@ -244,6 +244,22 @@ def delete_batch(batch_id):
     return redirect(url_for("batch_bp.list_batches"))
 
 
+@batch_bp.route("/api/suggest-start-date")
+def api_suggest_start_date():
+    """
+    AJAX endpoint to suggest a Monday start date for a batch.
+    """
+    course_id = request.args.get("course_id")
+    if not course_id:
+        return jsonify({"success": False, "error": "Missing course_id"}), 400
+
+    try:
+        suggested = batch_service.suggest_start_date(course_id)
+        return jsonify({"success": True, "suggested_start_date": suggested})
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+
 @batch_bp.route("/api/calculate-end-date")
 def api_calculate_end_date():
     """

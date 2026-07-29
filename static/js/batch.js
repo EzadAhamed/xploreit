@@ -25,6 +25,27 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    function suggestStartDate() {
+        if (!courseSelect || !startDateInput) return;
+        const courseId = courseSelect.value;
+        if (!courseId) return;
+
+        const batchId = batchForm ? (batchForm.getAttribute('data-batch-id') || '') : '';
+        if (batchId) {
+            return; // Edit mode: do not suggest automatically
+        }
+
+        fetch(`/api/suggest-start-date?course_id=${encodeURIComponent(courseId)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success && data.suggested_start_date) {
+                    startDateInput.value = data.suggested_start_date;
+                    calculateEstimatedEndDate();
+                }
+            })
+            .catch(err => console.error('Error fetching suggested start date:', err));
+    }
+
     function calculateEstimatedEndDate() {
         if (!courseSelect || !startDateInput || !slotTypeSelect || !endDateInput) return;
 
@@ -195,6 +216,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (courseSelect) {
+        courseSelect.addEventListener('change', suggestStartDate);
         courseSelect.addEventListener('change', calculateEstimatedEndDate);
         courseSelect.addEventListener('change', updateTrainersAndStudents);
     }
@@ -235,7 +257,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // Initial calculation & list fetch if editing or pre-filled
     if (courseSelect && courseSelect.value) {
         updateTrainersAndStudents();
-        if (startDateInput && startDateInput.value && slotTypeSelect && slotTypeSelect.value && (!endDateInput || !endDateInput.value)) {
+        const batchId = batchForm ? (batchForm.getAttribute('data-batch-id') || '') : '';
+        if (!batchId && startDateInput && !startDateInput.value) {
+            suggestStartDate();
+        } else if (startDateInput && startDateInput.value && slotTypeSelect && slotTypeSelect.value && (!endDateInput || !endDateInput.value)) {
             calculateEstimatedEndDate();
         }
     }

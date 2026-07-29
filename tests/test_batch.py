@@ -97,12 +97,12 @@ class TestBatchManagement(unittest.TestCase):
 
     def test_02_service_end_date_and_holiday_calculation(self):
         """Test calculation of end_date and project_date with weekend and holiday skips."""
-        course_id = self._get_or_create_active_course("Fast Java Course", "Java", duration_hours=20)
+        course_id = self._get_or_create_active_course("Fast Java Course", "Java", duration_days=10)
 
         # Create a public holiday on 2026-08-05
         create_calendar_event("2026-08-05", "Public Holiday", "Test Holiday", created_by="Tester")
 
-        # 20 hours duration with Weekday slot (2 hrs/day) = 10 sessions.
+        # 10 days course duration + 5 buffer days = 15 sessions.
         # Start date: 2026-08-03 (Monday)
         # Sessions:
         # Mon Aug 3 (1)
@@ -117,17 +117,23 @@ class TestBatchManagement(unittest.TestCase):
         # Thu Aug 13 (8)
         # Fri Aug 14 (9)
         # Sat Aug 15 / Sun Aug 16 (WEEKEND - SKIP)
-        # Mon Aug 17 (10) -> End Date: 2026-08-17
+        # Mon Aug 17 (10)
+        # Tue Aug 18 (11)
+        # Wed Aug 19 (12)
+        # Thu Aug 20 (13)
+        # Fri Aug 21 (14)
+        # Sat Aug 22 / Sun Aug 23 (WEEKEND - SKIP)
+        # Mon Aug 24 (15) -> End Date: 2026-08-24
         res = self.batch_service.calculate_end_date(course_id, "2026-08-03", "Weekday Morning (9:30 AM - 11:30 AM)")
-        self.assertEqual(res["end_date"], "2026-08-17")
+        self.assertEqual(res["end_date"], "2026-08-24")
 
-        # Project Date: 5 working days after 2026-08-17
-        # Tue Aug 18 (1), Wed Aug 19 (2), Thu Aug 20 (3), Fri Aug 21 (4), Mon Aug 24 (5) -> Project Date: 2026-08-24
-        self.assertEqual(res["project_date"], "2026-08-24")
+        # Project Date: 5 working days after 2026-08-24
+        # Tue Aug 25 (1), Wed Aug 26 (2), Thu Aug 27 (3), Fri Aug 28 (4), Mon Aug 31 (5) -> Project Date: 2026-08-31
+        self.assertEqual(res["project_date"], "2026-08-31")
 
     def test_03_trainer_conflict_and_skill_validation(self):
         """Test trainer scheduling conflict and skill alignment validation."""
-        course_id = self._get_or_create_active_course("Python Web Development", "Python", duration_hours=40)
+        course_id = self._get_or_create_active_course("Python Web Development", "Python", duration_days=40)
         trainer_id = self._create_test_trainer("Python Expert", "pyexpert@example.com", "9998887771", "Python, Django, Flask")
 
         # Create first batch
@@ -162,7 +168,7 @@ class TestBatchManagement(unittest.TestCase):
         self.assertIn("Trainer scheduling conflict", str(ctx.exception))
 
         # Skill mismatch check
-        c_java_id = self._get_or_create_active_course("Java Core", "Java", duration_hours=30)
+        c_java_id = self._get_or_create_active_course("Java Core", "Java", duration_days=30)
         with self.assertRaises(ValueError) as ctx2:
             self.batch_service.create_batch(
                 batch_code="BTH-JV-001",
@@ -180,7 +186,7 @@ class TestBatchManagement(unittest.TestCase):
 
     def test_04_status_transition_and_capacity_rules(self):
         """Test In Progress state transition rules and capacity enforcement."""
-        course_id = self._get_or_create_active_course("Data Science Basics", "Python", duration_hours=40)
+        course_id = self._get_or_create_active_course("Data Science Basics", "Python", duration_days=40)
 
         # Batch without trainer cannot transition to In Progress
         res = self.batch_service.create_batch(
@@ -209,7 +215,7 @@ class TestBatchManagement(unittest.TestCase):
 
     def test_05_route_integration(self):
         """Test Flask HTTP route endpoints."""
-        course_id = self._get_or_create_active_course("Web App Security", "Security", duration_hours=30)
+        course_id = self._get_or_create_active_course("Web App Security", "Security", duration_days=30)
 
         # GET /batches
         response = self.client.get("/batches")
@@ -238,7 +244,7 @@ class TestBatchManagement(unittest.TestCase):
         self.assertIn("project_date", data)
 
     # --- Helpers ---
-    def _get_or_create_active_course(self, name, tech, duration_hours=40):
+    def _get_or_create_active_course(self, name, tech, duration_days=40):
         courses = self.course_model.get_all_courses()
         for c in courses:
             if c['course_name'] == name:
@@ -246,7 +252,7 @@ class TestBatchManagement(unittest.TestCase):
         return self.course_model.create_course(
             course_name=name,
             technology_stack=tech,
-            duration_hours=duration_hours,
+            duration_days=duration_days,
             description="Test course description",
             status="Active",
             created_by="Tester"
@@ -428,17 +434,17 @@ class TestBatchManagement(unittest.TestCase):
     def test_07_trainer_leave_and_substitution_extension(self):
         """Test daily session generation, auto-substitution, cancellation, and extension on trainer leave."""
         # 1. Create course and main trainer
-        course_id = self._get_or_create_active_course("Test Substitution Course", "React Node Python", duration_hours=6)
+        course_id = self._get_or_create_active_course("Test Substitution Course", "React Node Python", duration_days=3)
         trainer_id = self._create_test_trainer("Main Trainer", "main@test.com", "9999999999", "React Node Python")
         
-        # 2. Create batch (Weekday batch: daily hours = 2.0, so 6 hours = 3 sessions)
+        # 2. Create batch (Weekday batch: 3 days course + 5 buffer days = 8 sessions)
         res = self.batch_service.create_batch(
             batch_code="BTH-SUB-TEST",
             batch_name="React Node Batch",
             course_id=course_id,
             trainer_id=trainer_id,
             start_date="2026-10-05",  # Monday
-            end_date="2026-10-07",    # Wednesday
+            end_date="2026-10-14",    # Wednesday
             slot_type="Weekday Morning (9:30 AM - 11:30 AM)",
             mode="Offline",
             max_capacity=10
@@ -446,12 +452,13 @@ class TestBatchManagement(unittest.TestCase):
         self.assertTrue(res["success"])
         batch_id = res["batch_id"]
         
-        # Verify 3 sessions generated
+        # Verify 8 sessions generated
         sessions = self.batch_model.get_batch_sessions(batch_id)
-        self.assertEqual(len(sessions), 3)
+        self.assertEqual(len(sessions), 8)
         self.assertEqual(sessions[0]["session_date"], "2026-10-05")
         self.assertEqual(sessions[1]["session_date"], "2026-10-06")
         self.assertEqual(sessions[2]["session_date"], "2026-10-07")
+        self.assertEqual(sessions[7]["session_date"], "2026-10-14")
         
         # 3. Put Main Trainer on leave on 2026-10-06
         from services.trainer_service import create_trainer_availability
@@ -468,7 +475,7 @@ class TestBatchManagement(unittest.TestCase):
         )
         self.assertTrue(success)
         
-        # 4. Trigger checking (since no substitute is available, it should cancel 2026-10-06 and extend the batch to 2026-10-08)
+        # 4. Trigger checking (since no substitute is available, it should cancel 2026-10-06 and extend the batch to 2026-10-15)
         self.batch_service.check_and_update_batch_schedules(batch_id)
         
         # Retrieve updated sessions and batch
@@ -481,14 +488,14 @@ class TestBatchManagement(unittest.TestCase):
         self.assertEqual(s2["status"], "Trainer Leave")
         self.assertIn("Primary trainer on leave", s2["cancellation_reason"])
         
-        # - There is a new 4th session scheduled on 2026-10-08 (Thursday)
-        self.assertEqual(len(updated_sessions), 4)
-        s4 = next(s for s in updated_sessions if s["session_date"] == "2026-10-08")
-        self.assertEqual(s4["status"], "Scheduled")
-        self.assertEqual(s4["is_extended"], 1)
+        # - There is a new 9th session scheduled on 2026-10-15 (Thursday)
+        self.assertEqual(len(updated_sessions), 9)
+        s9 = next(s for s in updated_sessions if s["session_date"] == "2026-10-15")
+        self.assertEqual(s9["status"], "Scheduled")
+        self.assertEqual(s9["is_extended"], 1)
         
-        # - The batch end_date is updated in batch table to 2026-10-08
-        self.assertEqual(updated_batch["end_date"], "2026-10-08")
+        # - The batch end_date is updated in batch table to 2026-10-15
+        self.assertEqual(updated_batch["end_date"], "2026-10-15")
         
         # 5. Create a qualified substitute trainer
         sub_trainer_id = self._create_test_trainer("Sub Trainer", "sub@test.com", "8888888888", "React Node Python")
@@ -517,6 +524,34 @@ class TestBatchManagement(unittest.TestCase):
         self.assertEqual(s3["status"], "Scheduled")
         self.assertEqual(s3["trainer_id"], sub_trainer_id)
         self.assertEqual(s3["is_substitute"], 1)
+
+    def test_10_suggest_start_date_logic(self):
+        """Test the logic of suggest_start_date helper."""
+        course_id = self._get_or_create_active_course("Suggestion Tech Course", "React", duration_days=5)
+        
+        # 1. Without any previous batch, it should suggest next available Monday from today
+        sug_date_str = self.batch_service.suggest_start_date(course_id)
+        sug_date = datetime.datetime.strptime(sug_date_str, "%Y-%m-%d").date()
+        self.assertEqual(sug_date.weekday(), 0) # 0 is Monday
+        
+        # 2. Create a batch that ends on Thursday, 2026-09-10
+        self.batch_model.create_batch(
+            batch_code="BTH-SUG-PREV",
+            batch_name="Prev Batch",
+            course_id=course_id,
+            trainer_id=None,
+            start_date="2026-08-31",
+            end_date="2026-09-10",
+            slot_type="Weekday Morning (9:30 AM - 11:30 AM)",
+            mode="Offline",
+            max_capacity=10,
+            status="Completed"
+        )
+        
+        # Suggested start date should search from 2026-09-11 (Friday) and suggest next Monday, 2026-09-14
+        suggested = self.batch_service.suggest_start_date(course_id)
+        self.assertEqual(suggested, "2026-09-14")
+
 
 
 if __name__ == "__main__":

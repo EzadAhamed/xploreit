@@ -25,7 +25,7 @@ def create_course():
     if request.method == 'POST':
         course_name = request.form.get('course_name')
         technology_stack = request.form.get('technology_stack')
-        duration_hours = request.form.get('duration_hours')
+        duration_days = request.form.get('duration_days')
         description = request.form.get('description')
         status = request.form.get('status', 'Active')
         created_by = 'SystemAdmin'  # Placeholder for authenticated user
@@ -34,7 +34,7 @@ def create_course():
             course_service.create_course(
                 course_name=course_name,
                 technology_stack=technology_stack,
-                duration_hours=duration_hours,
+                duration_days=duration_days,
                 description=description,
                 status=status,
                 created_by=created_by
@@ -46,7 +46,7 @@ def create_course():
             temp_course = {
                 'course_name': course_name,
                 'technology_stack': technology_stack,
-                'duration_hours': duration_hours,
+                'duration_days': duration_days,
                 'description': description,
                 'status': status
             }
@@ -67,7 +67,7 @@ def edit_course(course_id):
     if request.method == 'POST':
         course_name = request.form.get('course_name')
         technology_stack = request.form.get('technology_stack')
-        duration_hours = request.form.get('duration_hours')
+        duration_days = request.form.get('duration_days')
         description = request.form.get('description')
         status = request.form.get('status')
         updated_by = 'SystemAdmin'  # Placeholder for authenticated user
@@ -77,7 +77,7 @@ def edit_course(course_id):
                 course_id=course_id,
                 course_name=course_name,
                 technology_stack=technology_stack,
-                duration_hours=duration_hours,
+                duration_days=duration_days,
                 description=description,
                 status=status,
                 updated_by=updated_by
@@ -90,7 +90,7 @@ def edit_course(course_id):
                 'id': course_id,
                 'course_name': course_name,
                 'technology_stack': technology_stack,
-                'duration_hours': duration_hours,
+                'duration_days': duration_days,
                 'description': description,
                 'status': status
             }

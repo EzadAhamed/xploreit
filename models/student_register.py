@@ -121,3 +121,54 @@ class StudentRegisterModel:
             return [dict(row) for row in cursor.fetchall()]
         finally:
             conn.close()
+
+    def sync_registration_statuses(self, student_id):
+        """
+        Synchronizes registration statuses for a student based on batch assignments.
+        If a student is registered in multiple courses:
+        - If none are assigned to a batch, all active registrations should be 'registered'.
+        - If at least one is assigned to a batch, any other active registration that is not assigned to a batch should be 'hold'.
+        """
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
+            # Fetch all registrations for the student
+            cursor.execute('''
+                SELECT register_id, batch_id, status 
+                FROM student_register 
+                WHERE student_id = ?
+            ''', (student_id,))
+            regs = [dict(row) for row in cursor.fetchall()]
+            
+            if not regs:
+                return
+            
+            # Active registrations are those with status in ('registered', 'registed', 'assigned', 'hold')
+            active_statuses = {'registered', 'registed', 'assigned', 'hold'}
+            active_regs = [r for r in regs if r['status'] in active_statuses]
+            
+            if not active_regs:
+                return
+                
+            has_assigned_batch = any(r['batch_id'] is not None for r in active_regs)
+            
+            for r in active_regs:
+                new_status = r['status']
+                if r['batch_id'] is not None:
+                    new_status = 'assigned'
+                else:
+                    if has_assigned_batch:
+                        new_status = 'hold'
+                    else:
+                        new_status = 'registered'
+                
+                if new_status != r['status']:
+                    cursor.execute('''
+                        UPDATE student_register
+                        SET status = ?, updated_at = CURRENT_TIMESTAMP
+                        WHERE register_id = ?
+                    ''', (new_status, r['register_id']))
+            conn.commit()
+        finally:
+            conn.close()
+
