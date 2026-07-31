@@ -435,19 +435,15 @@ def get_trainer_availabilities(trainer_id):
 
 
 def _trigger_batch_schedules_update():
-    def _background_update():
-        try:
-            from services.batch_service import BatchService
-            bs = BatchService()
-            batches = bs.get_all_batches()
-            for b in batches:
-                if b.get("status") in ("Upcoming", "In Progress"):
-                    bs.check_and_update_batch_schedules(b["batch_id"])
-        except Exception as e:
-            logger.error(f"Failed to auto-update batch schedules: {e}")
-
-    import threading
-    threading.Thread(target=_background_update, daemon=True).start()
+    try:
+        from services.batch_service import BatchService
+        bs = BatchService()
+        batches = bs.get_all_batches()
+        for b in batches:
+            if b.get("status") in ("Upcoming", "In Progress"):
+                bs.check_and_update_batch_schedules(b["batch_id"])
+    except Exception as e:
+        logger.error(f"Failed to auto-update batch schedules: {e}")
 
 
 def create_trainer_availability(trainer_id, date_str, status, availability_type, duration_type, time_slot, start_time, end_time, description, created_by="SystemAdmin"):
