@@ -28,18 +28,15 @@ class BatchService:
             
         return code
 
-    def _check_trainer_skill_alignment(self, trainer_skills, course_tech_stack):
+    def _check_trainer_skill_alignment(self, trainer_skills, course_name):
         """
-        Checks if trainer skills overlap with course technology stack.
+        Checks if trainer skills match the course name.
         """
-        if not trainer_skills or not course_tech_stack:
+        if not trainer_skills or not course_name:
             return True
 
-        stop_words = {'and', 'or', '&', 'for', 'in', 'with', 'the', 'a', 'an'}
-        t_tokens = {tok for tok in re.split(r'[,;/|\s]+', trainer_skills.lower()) if tok and tok not in stop_words}
-        c_tokens = {tok for tok in re.split(r'[,;/|\s]+', course_tech_stack.lower()) if tok and tok not in stop_words}
-
-        return bool(t_tokens.intersection(c_tokens))
+        skills_list = [s.strip().lower() for s in trainer_skills.split(',')]
+        return course_name.strip().lower() in skills_list
 
     def calculate_end_date(self, course_id, start_date_str, slot_type):
         """
@@ -167,7 +164,7 @@ class BatchService:
         
         matched_trainers = []
         for t in active_trainers:
-            if self._check_trainer_skill_alignment(t.get('skills'), course.get('technology_stack')):
+            if self._check_trainer_skill_alignment(t.get('skills'), course.get('course_name')):
                 trainer_data = dict(t)
                 trainer_data['has_conflict'] = False
                 trainer_data['conflict_batch_name'] = None
@@ -186,7 +183,12 @@ class BatchService:
     def get_students_for_course(self, course_id, slot_type=None, start_date=None, end_date=None, exclude_batch_id=None):
         students = self.batch_model.get_students_by_course(course_id)
         
+        valid_students = []
         for s in students:
+            # Skip students who are already assigned to a different batch for this course
+            if s.get("batch_id") and str(s.get("batch_id")) != str(exclude_batch_id):
+                continue
+                
             s['has_conflict'] = False
             s['conflict_batch_name'] = None
             s['conflict_slot'] = None
@@ -200,7 +202,9 @@ class BatchService:
                     s['conflict_batch_name'] = conflict['batch_name']
                     s['conflict_slot'] = conflict['slot_type']
                     
-        return students
+            valid_students.append(s)
+            
+        return valid_students
 
     def create_batch(
         self,
@@ -265,15 +269,15 @@ class BatchService:
             if trainer.get("status") != "Active":
                 raise ValueError(f"Assigned trainer '{trainer.get('full_name')}' is Inactive.")
 
-            if not self._check_trainer_skill_alignment(trainer.get("skills"), course.get("technology_stack")):
+            if not self._check_trainer_skill_alignment(trainer.get("skills"), course.get("course_name")):
                 raise ValueError(
-                    f"Trainer skills ({trainer.get('skills')}) do not align with course technology stack ({course.get('technology_stack')})."
+                    f"Trainer skills ({trainer.get('skills')}) do not align with course ({course.get('course_name')})."
                 )
 
         # Validate Course trainer assignment
         if clean_trainer_id and trainer:
             # Enforce that the selected trainer is assigned/aligned to the selected course
-            if not self._check_trainer_skill_alignment(trainer.get("skills"), course.get("technology_stack")):
+            if not self._check_trainer_skill_alignment(trainer.get("skills"), course.get("course_name")):
                 raise ValueError(f"Selected trainer is not assigned to the selected course.")
 
         if not start_date or not end_date:
@@ -558,15 +562,15 @@ class BatchService:
             if trainer.get("status") != "Active":
                 raise ValueError(f"Assigned trainer '{trainer.get('full_name')}' is Inactive.")
 
-            if not self._check_trainer_skill_alignment(trainer.get("skills"), course.get("technology_stack")):
+            if not self._check_trainer_skill_alignment(trainer.get("skills"), course.get("course_name")):
                 raise ValueError(
-                    f"Trainer skills ({trainer.get('skills')}) do not align with course technology stack ({course.get('technology_stack')})."
+                    f"Trainer skills ({trainer.get('skills')}) do not align with course ({course.get('course_name')})."
                 )
 
         # Validate Course trainer assignment
         if clean_trainer_id and trainer:
             # Enforce that the selected trainer is assigned/aligned to the selected course
-            if not self._check_trainer_skill_alignment(trainer.get("skills"), course.get("technology_stack")):
+            if not self._check_trainer_skill_alignment(trainer.get("skills"), course.get("course_name")):
                 raise ValueError(f"Selected trainer is not assigned to the selected course.")
 
         if not start_date or not end_date:
@@ -968,7 +972,7 @@ class BatchService:
                 continue
                 
             # 3. Must be qualified (skills align with course tech stack)
-            if not self._check_trainer_skill_alignment(t.get("skills"), course_stack):
+            if not self._check_trainer_skill_alignment(t.get("skills"), course.get("course_name")):
                 continue
                 
             # 4. Must be available on that day (availability_status == 1)
@@ -1118,7 +1122,7 @@ class BatchService:
                 # Check skill alignment
                 batch = self.batch_model.get_batch_by_id(batch_id)
                 course = self.course_model.get_course_by_id(batch["course_id"])
-                if not self._check_trainer_skill_alignment(t_dict.get("skills"), course.get("technology_stack")):
+                if not self._check_trainer_skill_alignment(t_dict.get("skills"), course.get("course_name")):
                     raise ValueError("Trainer skills do not align with this course.")
                 
                 # Verify no session conflict for that trainer
