@@ -7,8 +7,7 @@ import datetime
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Database file path
-DB_NAME = os.environ.get("BATCH_PLANNER_DB", "batch_planner.db")
-DB_PATH = os.path.join(BASE_DIR, DB_NAME)
+DB_PATH = os.path.join(BASE_DIR, "batch_planner.db")
 
 # Schema file path
 SCHEMA_PATH = os.path.join(BASE_DIR, "schema.sql")
@@ -118,6 +117,7 @@ def initialize_database():
     # Check if database needs schema update (migration)
     if os.path.exists(DB_PATH):
         try:
+            import sqlite3
             conn = sqlite3.connect(DB_PATH)
             cur = conn.cursor()
             cur.execute("PRAGMA table_info(Course)")

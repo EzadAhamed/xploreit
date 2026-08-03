@@ -1,5 +1,4 @@
 import datetime
-import threading
 from models.student_attendance import StudentAttendanceModel
 from models.batch import BatchModel
 
@@ -38,7 +37,6 @@ class StudentAttendanceService:
         student_ids = {s['student_id'] for s in students}
 
         # Mark attendance
-        records_to_insert = []
         for student_id_str, record in attendance_records.items():
             try:
                 student_id = int(student_id_str)
@@ -54,26 +52,20 @@ class StudentAttendanceService:
 
             remarks = record.get('remarks', '')
 
-            records_to_insert.append((
-                student_id,
-                batch_id,
-                date_str,
-                status,
-                remarks,
-                created_by,
-                created_by
-            ))
+            self.model.record_attendance(
+                student_id=student_id,
+                batch_id=batch_id,
+                date=date_str,
+                status=status,
+                remarks=remarks,
+                created_by=created_by
+            )
 
-        self.model.record_attendance_bulk(records_to_insert)
-
-        # Check for consecutive absences (> 3 days) in a background thread
-        def check_absences_and_alert(batch_id, batch_name):
-            consecutive_absent = self.model.get_consecutive_absences(batch_id, threshold=4) # >3 means 4 or more
-            for student in consecutive_absent:
-                # Simulate automatic email trigger
-                print(f"[ALERT] Student {student['student_name']} ({student['email']}) has been absent for 4 or more consecutive days in batch {batch_name}.")
-                
-        threading.Thread(target=check_absences_and_alert, args=(batch_id, batch['batch_name']), daemon=True).start()
+        # Check for consecutive absences (> 3 days)
+        consecutive_absent = self.model.get_consecutive_absences(batch_id, threshold=4) # >3 means 4 or more
+        for student in consecutive_absent:
+            # Simulate automatic email trigger
+            print(f"[ALERT] Student {student['student_name']} ({student['email']}) has been absent for 4 or more consecutive days in batch {batch['batch_name']}.")
 
         return {"success": True, "message": "Attendance marked successfully."}
 

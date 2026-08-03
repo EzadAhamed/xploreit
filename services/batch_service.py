@@ -28,29 +28,15 @@ class BatchService:
             
         return code
 
-    def _check_trainer_skill_alignment(self, trainer_skills, course_name, technology_stack=None):
+    def _check_trainer_skill_alignment(self, trainer_skills, course_name):
         """
-        Checks if trainer skills match the course name or technology stack.
+        Checks if trainer skills match the course name.
         """
         if not trainer_skills or not course_name:
             return True
 
         skills_list = [s.strip().lower() for s in trainer_skills.split(',')]
-        cn_lower = course_name.strip().lower()
-        if any(skill in cn_lower for skill in skills_list):
-            return True
-
-        if not technology_stack:
-            course = self.course_model.get_course_by_name(course_name)
-            if course:
-                technology_stack = course.get("technology_stack")
-
-        if technology_stack:
-            ts_lower = technology_stack.strip().lower()
-            if any(skill in ts_lower for skill in skills_list):
-                return True
-
-        return False
+        return course_name.strip().lower() in skills_list
 
     def calculate_end_date(self, course_id, start_date_str, slot_type):
         """
@@ -199,15 +185,15 @@ class BatchService:
         
         valid_students = []
         for s in students:
+            # Skip students who are already assigned to a different batch for this course
+            if s.get("batch_id") and str(s.get("batch_id")) != str(exclude_batch_id):
+                continue
+                
             s['has_conflict'] = False
             s['conflict_batch_name'] = None
             s['conflict_slot'] = None
             
-            if s.get("batch_id") and str(s.get("batch_id")) != str(exclude_batch_id):
-                s['has_conflict'] = True
-                s['conflict_batch_name'] = s.get('batch_name') or "Another Batch"
-                s['conflict_slot'] = s.get('slot_type') or "Assigned"
-            elif slot_type and start_date and end_date:
+            if slot_type and start_date and end_date:
                 conflict = self.batch_model.check_student_schedule_conflict(
                     s['student_id'], slot_type, start_date, end_date, exclude_batch_id
                 )
@@ -302,9 +288,6 @@ class BatchService:
             e_date = datetime.datetime.strptime(end_date, "%Y-%m-%d").date()
         except ValueError:
             raise ValueError("Invalid date format. Expected YYYY-MM-DD.")
-
-        if s_date.weekday() != 0:
-            raise ValueError("Batch start date must be a Monday.")
 
         if s_date > e_date:
             raise ValueError("Start date cannot be after End date.")
@@ -598,9 +581,6 @@ class BatchService:
             e_date = datetime.datetime.strptime(end_date, "%Y-%m-%d").date()
         except ValueError:
             raise ValueError("Invalid date format. Expected YYYY-MM-DD.")
-
-        if s_date.weekday() != 0:
-            raise ValueError("Batch start date must be a Monday.")
 
         if s_date > e_date:
             raise ValueError("Start date cannot be after End date.")
@@ -1189,156 +1169,5 @@ class BatchService:
         """
         self.check_and_update_batch_schedules(batch_id)
         return self.batch_model.get_batch_sessions(batch_id)
-
-    def get_ai_recommendations(self, course_id=None, trainer_id=None):
-        import datetime
-        from services.trainer_service import get_all_trainers
-        
-        # 4 weekday slots
-        slots = [
-            'Weekday Morning (9:30 AM - 11:30 AM)',
-            'Weekday Midday (11:45 AM - 1:45 PM)',
-            'Weekday Afternoon (2:45 PM - 4:45 PM)',
-            'Weekday Evening (5:00 PM - 7:00 PM)'
-        ]
-        
-        today = datetime.date.today()
-        recommendations = []
-        
-        if course_id:
-            # 1. Course Recommendation
-            try:
-                course_id = int(course_id)
-            except (ValueError, TypeError):
-                return []
-                
-            course = self.course_model.get_course_by_id(course_id)
-            if not course:
-                return []
-                
-            # Get all active trainers
-            all_trainers = get_all_trainers()
-            active_trainers = [t for t in all_trainers if t.get('status') == 'Active']
-            # Find trainers qualified for this course
-            qualified_trainers = [t for t in active_trainers if self._check_trainer_skill_alignment(t.get('skills'), course.get('course_name'), course.get('technology_stack'))]
-            
-            # Fetch all batches for this course
-            batches = self.batch_model.get_all_batches(course_id=course_id)
-            
-            for slot in slots:
-                # Find the latest end date among batches of this course in this specific slot
-                slot_batches = [b for b in batches if b.get("slot_type") == slot and b.get("end_date") and b.get("status") in ("Upcoming", "In Progress", "Completed")]
-                if slot_batches:
-                    latest_batch = max(slot_batches, key=lambda b: b["end_date"])
-                    try:
-                        latest_end_date = datetime.datetime.strptime(latest_batch["end_date"], "%Y-%m-%d").date()
-                        search_start = max(today, latest_end_date + datetime.timedelta(days=1))
-                    except ValueError:
-                        search_start = today
-                else:
-                    search_start = today
-                    
-                # Find next Monday
-                days_ahead = (0 - search_start.weekday()) % 7
-                start_date = search_start + datetime.timedelta(days=days_ahead)
-                
-                # We need to find the earliest Monday where at least one qualified trainer is available
-                # Loop limit: 52 weeks
-                found_start_date = start_date
-                available_trainers = []
-                end_date_str = ""
-                for _ in range(52):
-                    start_date_str = found_start_date.strftime("%Y-%m-%d")
-                    # Calculate end date
-                    end_date_res = self.calculate_end_date(course_id, start_date_str, slot)
-                    if isinstance(end_date_res, dict):
-                        end_date_str = end_date_res["end_date"]
-                    else:
-                        end_date_str = end_date_res
-                        
-                    # Find available qualified trainers
-                    available_trainers = []
-                    for t in qualified_trainers:
-                        conflict = self.batch_model.check_trainer_schedule_conflict(
-                            t['trainer_id'], slot, start_date_str, end_date_str, None
-                        )
-                        if not conflict:
-                            available_trainers.append(t['full_name'])
-                            
-                    if available_trainers or not qualified_trainers:
-                        break
-                    else:
-                        found_start_date += datetime.timedelta(days=7)
-                        
-                recommendations.append({
-                    "slot": slot,
-                    "start_date": found_start_date.strftime("%Y-%m-%d"),
-                    "end_date": end_date_str if available_trainers or not qualified_trainers else "",
-                    "trainers": ", ".join(available_trainers) if available_trainers else "No trainer available" if qualified_trainers else "No qualified trainers in system"
-                })
-                
-            # Order from earliest start date to latest
-            recommendations.sort(key=lambda r: r["start_date"])
-            
-        elif trainer_id:
-            # 2. Trainer Recommendation
-            try:
-                trainer_id = int(trainer_id)
-            except (ValueError, TypeError):
-                return []
-                
-            from services.trainer_service import get_trainer_by_id as get_trainer
-            trainer = get_trainer(trainer_id)
-            if not trainer:
-                return []
-                
-            # Find all active courses the trainer is qualified to teach
-            all_courses = self.course_model.get_active_courses()
-            qualified_courses = [c for c in all_courses if self._check_trainer_skill_alignment(trainer.get('skills'), c.get('course_name'), c.get('technology_stack'))]
-            
-            # Fetch all batches this trainer is assigned to
-            batches = self.batch_model.get_all_batches(trainer_id=trainer_id)
-            
-            for slot in slots:
-                # Find the latest end date among batches taught by this trainer in this specific slot
-                slot_batches = [b for b in batches if b.get("slot_type") == slot and b.get("end_date") and b.get("status") in ("Upcoming", "In Progress", "Completed")]
-                if slot_batches:
-                    latest_batch = max(slot_batches, key=lambda b: b["end_date"])
-                    try:
-                        latest_end_date = datetime.datetime.strptime(latest_batch["end_date"], "%Y-%m-%d").date()
-                        search_start = max(today, latest_end_date + datetime.timedelta(days=1))
-                    except ValueError:
-                        search_start = today
-                else:
-                    search_start = today
-                    
-                # Find next Monday
-                days_ahead = (0 - search_start.weekday()) % 7
-                start_date = search_start + datetime.timedelta(days=days_ahead)
-                
-                # Compute end dates for all qualified courses starting on this start_date in this slot
-                courses_info = []
-                for c in qualified_courses:
-                    end_date_res = self.calculate_end_date(c["id"], start_date.strftime("%Y-%m-%d"), slot)
-                    if isinstance(end_date_res, dict):
-                        end_date_str = end_date_res["end_date"]
-                    else:
-                        end_date_str = end_date_res
-                    courses_info.append({
-                        "course_name": c["course_name"],
-                        "course_id": c["id"],
-                        "end_date": end_date_str
-                    })
-                    
-                recommendations.append({
-                    "slot": slot,
-                    "start_date": start_date.strftime("%Y-%m-%d"),
-                    "courses": courses_info
-                })
-                
-            # Order from earliest start date to latest
-            recommendations.sort(key=lambda r: r["start_date"])
-            
-        return recommendations
 
 

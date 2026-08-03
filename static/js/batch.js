@@ -65,8 +65,13 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (data.success && data.end_date) {
                         endDateInput.value = data.end_date;
                         if (endDateBadge) {
-                            endDateBadge.innerText = `AI Calculated: ${data.end_date}`;
+                            endDateBadge.innerText = `Auto-calculated: ${data.end_date}`;
                             endDateBadge.className = 'badge badge-info';
+                        }
+                        if (projectDateBadge && data.project_date) {
+                            projectDateBadge.innerText = `Project Submission: ${data.project_date}`;
+                            projectDateBadge.className = 'badge badge-info';
+                            projectDateBadge.style.display = 'inline-block';
                         }
                         updateTrainersAndStudents();
                     } else {
@@ -154,11 +159,21 @@ document.addEventListener('DOMContentLoaded', function () {
                         studentListContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 0.9rem; padding: 0.5rem 0;">No active students enrolled in this course.</div>';
                     } else {
                         let html = '';
-                        let availableCount = 0;
                         data.students.forEach(s => {
                             const isChecked = initialStudentIds.includes(s.student_id) ? 'checked' : '';
                             
-                            if (!s.has_conflict) {
+                            if (s.has_conflict) {
+                                const labelText = `${s.full_name} &mdash; Already enrolled in "${s.conflict_batch_name}" (${s.conflict_slot})`;
+                                html += `
+                                    <label class="student-checkbox-item student-conflict" style="color: var(--text-muted); cursor: not-allowed; opacity: 0.6;">
+                                        <input type="checkbox" name="student_ids" value="${s.student_id}" ${isChecked} class="student-checkbox student-checkbox-disabled" disabled>
+                                        <div class="student-info">
+                                            <span class="student-name" style="text-decoration: line-through;">${labelText}</span>
+                                            <span class="student-details">${s.email} | ${s.phone}</span>
+                                        </div>
+                                    </label>
+                                `;
+                            } else {
                                 html += `
                                     <label class="student-checkbox-item">
                                         <input type="checkbox" name="student_ids" value="${s.student_id}" ${isChecked} class="student-checkbox">
@@ -168,15 +183,9 @@ document.addEventListener('DOMContentLoaded', function () {
                                         </div>
                                     </label>
                                 `;
-                                availableCount++;
                             }
                         });
-                        
-                        if (availableCount === 0) {
-                            studentListContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 0.9rem; padding: 0.5rem 0;">No active students available for this course slot.</div>';
-                        } else {
-                            studentListContainer.innerHTML = html;
-                        }
+                        studentListContainer.innerHTML = html;
 
                         const checkboxes = studentListContainer.querySelectorAll('.student-checkbox:not(.student-checkbox-disabled)');
                         checkboxes.forEach(cb => {
@@ -206,199 +215,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    const recContainer = document.getElementById('ai-recommendation-container');
-    const recContent = document.getElementById('ai-recommendation-content');
-    let lastInteracted = 'course';
-
-    function formatDateDisplay(dateStr) {
-        if (!dateStr) return '';
-        const parts = dateStr.split('-');
-        if (parts.length === 3) {
-            return `${parts[2]}-${parts[1]}-${parts[0]}`;
-        }
-        return dateStr;
-    }
-
-    function updateAIRecommendations() {
-        if (!recContainer || !recContent) return;
-        
-        const courseId = courseSelect ? courseSelect.value : '';
-        const trainerId = trainerSelect ? trainerSelect.value : '';
-        
-        if (!courseId && !trainerId) {
-            recContainer.style.display = 'none';
-            return;
-        }
-        
-        let url = '/api/recommendations?';
-        const isTrainerMode = (lastInteracted === 'trainer' && trainerId) || (!courseId && trainerId);
-        
-        if (isTrainerMode) {
-            url += `trainer_id=${encodeURIComponent(trainerId)}`;
-        } else if (courseId) {
-            url += `course_id=${encodeURIComponent(courseId)}`;
-        } else {
-            recContainer.style.display = 'none';
-            return;
-        }
-        
-        const targetSpan = document.getElementById('ai-recommendation-target');
-        if (targetSpan) {
-            if (isTrainerMode && trainerSelect && trainerSelect.selectedIndex > -1) {
-                targetSpan.innerText = `for trainer ${trainerSelect.options[trainerSelect.selectedIndex].text}`;
-            } else if (!isTrainerMode && courseSelect && courseSelect.selectedIndex > -1) {
-                targetSpan.innerText = `for ${courseSelect.options[courseSelect.selectedIndex].text} course`;
-            } else {
-                targetSpan.innerText = '';
-            }
-        }
-        
-
-        fetch(url)
-            .then(res => res.json())
-            .then(data => {
-                if (data.success && data.recommendations && data.recommendations.length > 0) {
-                    let html = '';
-                    if (!isTrainerMode) {
-                        // Course recommendations table
-                        html = `
-                            <table class="recs-table">
-                                <thead>
-                                    <tr>
-                                        <th>Slot</th>
-                                        <th>Earliest Start Date</th>
-                                        <th>End Date</th>
-                                        <th>Available Trainers</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                        `;
-                        data.recommendations.forEach(r => {
-                            const dispStart = formatDateDisplay(r.start_date);
-                            const dispEnd = formatDateDisplay(r.end_date);
-                            
-                            html += `
-                                <tr class="recs-row" data-slot="${r.slot}" data-start="${r.start_date}" data-end="${r.end_date}">
-                                    <td><strong>${r.slot}</strong></td>
-                                    <td><strong>${dispStart}</strong></td>
-                                    <td><strong>${dispEnd}</strong></td>
-                                    <td>${r.trainers}</td>
-                                </tr>
-                            `;
-                        });
-                        html += '</tbody></table>';
-                    } else {
-                        // Trainer recommendations table
-                        html = `
-                            <table class="recs-table">
-                                <thead>
-                                    <tr>
-                                        <th>Slot</th>
-                                        <th>Earliest Start Date</th>
-                                        <th>End Date</th>
-                                        <th>Qualified Courses</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                        `;
-                        data.recommendations.forEach(r => {
-                            const dispStart = formatDateDisplay(r.start_date);
-                            
-                            let coursesListHtml = '<ul class="recs-list">';
-                            let endDatesHtml = '<ul class="recs-list" style="list-style-type: none; padding-left: 0;">';
-                            r.courses.forEach(c => {
-                                coursesListHtml += `<li class="rec-course-item" data-course-id="${c.course_id}" data-end-date="${c.end_date}" style="color: var(--primary); text-decoration: underline; cursor: pointer;"><strong>${c.course_name}</strong> (Click to select)</li>`;
-                                endDatesHtml += `<li><strong>${formatDateDisplay(c.end_date)}</strong></li>`;
-                            });
-                            coursesListHtml += '</ul>';
-                            endDatesHtml += '</ul>';
-                            
-                            html += `
-                                <tr class="recs-row trainer-rec-row" data-slot="${r.slot}" data-start="${r.start_date}">
-                                    <td><strong>${r.slot}</strong></td>
-                                    <td><strong>${dispStart}</strong></td>
-                                    <td>${endDatesHtml}</td>
-                                    <td>${coursesListHtml}</td>
-                                </tr>
-                            `;
-                        });
-                        html += '</tbody></table>';
-                    }
-                    recContent.innerHTML = html;
-                    recContainer.style.display = 'block';
-                    
-                    // Bind click handlers to table rows for Course selection
-                    if (!isTrainerMode) {
-                        const rows = recContent.querySelectorAll('.recs-row');
-                        rows.forEach(row => {
-                            row.addEventListener('click', function() {
-                                const slot = this.getAttribute('data-slot');
-                                const start = this.getAttribute('data-start');
-                                const end = this.getAttribute('data-end');
-                                
-                                if (slotTypeSelect) slotTypeSelect.value = slot;
-                                if (startDateInput) startDateInput.value = start;
-                                if (endDateInput) endDateInput.value = end;
-                                
-                                if (endDateBadge) {
-                                    endDateBadge.innerText = `AI Calculated: ${end}`;
-                                    endDateBadge.className = 'badge badge-info';
-                                    endDateBadge.style.display = 'inline-block';
-                                }
-                                updateTrainersAndStudents();
-                            });
-                        });
-                    } else {
-                        // Bind click handlers to specific course items in trainer recs
-                        const courseItems = recContent.querySelectorAll('.rec-course-item');
-                        courseItems.forEach(item => {
-                            item.addEventListener('click', function(e) {
-                                e.stopPropagation(); // prevent row click
-                                const row = this.closest('.recs-row');
-                                const slot = row.getAttribute('data-slot');
-                                const start = row.getAttribute('data-start');
-                                const cid = this.getAttribute('data-course-id');
-                                const end = this.getAttribute('data-end-date');
-                                
-                                if (courseSelect) {
-                                    courseSelect.value = cid;
-                                    updateTrainersAndStudents();
-                                }
-                                if (slotTypeSelect) slotTypeSelect.value = slot;
-                                if (startDateInput) startDateInput.value = start;
-                                if (endDateInput) endDateInput.value = end;
-                                if (endDateBadge) {
-                                    endDateBadge.innerText = `AI Calculated: ${end}`;
-                                    endDateBadge.className = 'badge badge-info';
-                                    endDateBadge.style.display = 'inline-block';
-                                }
-                            });
-                        });
-                    }
-                } else {
-                    recContainer.style.display = 'none';
-                }
-            })
-            .catch(err => {
-                console.error('Error fetching recommendations:', err);
-                recContainer.style.display = 'none';
-            });
-    }
-
     if (courseSelect) {
-        courseSelect.addEventListener('change', function() {
-            lastInteracted = 'course';
-            suggestStartDate();
-            calculateEstimatedEndDate();
-            updateTrainersAndStudents();
-            updateAIRecommendations();
-        });
-    }
-    if (trainerSelect) {
-        trainerSelect.addEventListener('change', function() {
-            lastInteracted = 'trainer';
-            updateAIRecommendations();
-        });
+        courseSelect.addEventListener('change', suggestStartDate);
+        courseSelect.addEventListener('change', calculateEstimatedEndDate);
+        courseSelect.addEventListener('change', updateTrainersAndStudents);
     }
     if (startDateInput) {
         startDateInput.addEventListener('change', calculateEstimatedEndDate);
@@ -431,17 +251,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 e.preventDefault();
                 return;
             }
-            
-            // Monday start date validation on submit
-            if (startDateInput && startDateInput.value) {
-                const dateObj = new Date(startDateInput.value);
-                // getUTCDay() returns 0 for Sunday, 1 for Monday
-                if (dateObj.getUTCDay() !== 1) {
-                    alert("Cannot save batch: Start date must be a Monday.");
-                    e.preventDefault();
-                    return;
-                }
-            }
         });
     }
 
@@ -454,9 +263,6 @@ document.addEventListener('DOMContentLoaded', function () {
         } else if (startDateInput && startDateInput.value && slotTypeSelect && slotTypeSelect.value && (!endDateInput || !endDateInput.value)) {
             calculateEstimatedEndDate();
         }
-        updateAIRecommendations();
-    } else if (trainerSelect && trainerSelect.value) {
-        updateAIRecommendations();
     }
 });
 

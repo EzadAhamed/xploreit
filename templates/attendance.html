@@ -442,11 +442,11 @@
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
                         <div>
                             <label for="start_time">Start Time</label>
-                            <input type="text" id="start_time" name="start_time" class="input-date" style="width: 100%;" placeholder="e.g. 09:30 AM">
+                            <input type="time" id="start_time" name="start_time" class="input-date" style="width: 100%;">
                         </div>
                         <div>
                             <label for="end_time">End Time</label>
-                            <input type="text" id="end_time" name="end_time" class="input-date" style="width: 100%;" placeholder="e.g. 01:45 PM">
+                            <input type="time" id="end_time" name="end_time" class="input-date" style="width: 100%;">
                         </div>
                     </div>
                 </div>
@@ -591,32 +591,19 @@
         const startTime = document.getElementById("start_time");
         const endTime = document.getElementById("end_time");
 
-        if (durationType === "Half Day") {
-            if (timeSlot === "Morning") {
-                startTime.value = "09:30 AM";
-                endTime.value = "01:45 PM";
-            } else if (timeSlot === "Afternoon") {
-                startTime.value = "02:45 PM";
-                endTime.value = "07:00 PM";
-            } else {
-                startTime.value = "";
-                endTime.value = "";
-            }
-            startTime.readOnly = false;
-            endTime.readOnly = false;
-        } else if (durationType === "Specific Slot") {
+        if (durationType === "Specific Slot") {
             if (timeSlot === "Slot 1") {
-                startTime.value = "09:30 AM";
-                endTime.value = "11:30 AM";
+                startTime.value = "09:30";
+                endTime.value = "11:30";
             } else if (timeSlot === "Slot 2") {
-                startTime.value = "11:45 AM";
-                endTime.value = "01:45 PM";
+                startTime.value = "11:45";
+                endTime.value = "13:45";
             } else if (timeSlot === "Slot 3") {
-                startTime.value = "02:45 PM";
-                endTime.value = "04:45 PM";
+                startTime.value = "14:45";
+                endTime.value = "16:45";
             } else if (timeSlot === "Slot 4") {
-                startTime.value = "05:00 PM";
-                endTime.value = "07:00 PM";
+                startTime.value = "17:00";
+                endTime.value = "19:00";
             } else {
                 startTime.value = "";
                 endTime.value = "";

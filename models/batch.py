@@ -2,8 +2,7 @@ import sqlite3
 import os
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_NAME = os.environ.get("BATCH_PLANNER_DB", "batch_planner.db")
-DB_PATH = os.path.join(BASE_DIR, "database", DB_NAME)
+DB_PATH = os.path.join(BASE_DIR, "database", "batch_planner.db")
 
 
 class BatchModel:
@@ -368,7 +367,7 @@ class BatchModel:
             cursor = conn.cursor()
             cursor.execute('''
                 SELECT s.student_id, s.full_name, s.email, s.phone,
-                       sr.register_id, sr.course_id, sr.batch_id, b.batch_code, b.batch_name, b.slot_type
+                       sr.register_id, sr.course_id, sr.batch_id, b.batch_code, b.batch_name
                 FROM student_register sr
                 JOIN student s ON sr.student_id = s.student_id
                 LEFT JOIN batch b ON sr.batch_id = b.batch_id

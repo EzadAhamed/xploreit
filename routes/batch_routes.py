@@ -260,23 +260,6 @@ def api_suggest_start_date():
         return jsonify({"success": False, "error": str(e)}), 400
 
 
-@batch_bp.route("/api/recommendations")
-def api_recommendations():
-    """
-    AJAX endpoint to get AI recommendations for a selected course or trainer.
-    """
-    course_id = request.args.get("course_id")
-    trainer_id = request.args.get("trainer_id")
-    if not course_id and not trainer_id:
-        return jsonify({"success": False, "error": "Missing course_id or trainer_id"}), 400
-
-    try:
-        recs = batch_service.get_ai_recommendations(course_id=course_id, trainer_id=trainer_id)
-        return jsonify({"success": True, "recommendations": recs})
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
-
-
 @batch_bp.route("/api/calculate-end-date")
 def api_calculate_end_date():
     """
