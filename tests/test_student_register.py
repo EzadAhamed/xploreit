@@ -3,6 +3,8 @@ import sqlite3
 import os
 import sys
 
+os.environ["BATCH_PLANNER_DB"] = "test_batch_planner.db"
+
 # Ensure project root is in sys.path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -24,7 +26,7 @@ class TestStudentRegister(unittest.TestCase):
 
     def setUp(self):
         # Clear tables
-        conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "batch_planner.db"))
+        conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "test_batch_planner.db"))
         conn.execute("DELETE FROM student_register")
         conn.execute("DELETE FROM student")
         conn.execute("DELETE FROM batch")

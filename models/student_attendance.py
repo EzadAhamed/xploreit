@@ -23,6 +23,32 @@ class StudentAttendanceModel:
         finally:
             conn.close()
 
+    def record_attendance_bulk(self, records):
+        """
+        records is a list of tuples: (student_id, batch_id, date, status, remarks, created_by, updated_by)
+        """
+        if not records:
+            return True
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.executemany('''
+                INSERT INTO student_attendance (student_id, batch_id, date, status, remarks, created_by, updated_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(student_id, batch_id, date) DO UPDATE SET
+                    status = excluded.status,
+                    remarks = excluded.remarks,
+                    updated_at = CURRENT_TIMESTAMP,
+                    updated_by = excluded.updated_by
+            ''', records)
+            conn.commit()
+            return True
+        except sqlite3.IntegrityError as e:
+            conn.rollback()
+            raise e
+        finally:
+            conn.close()
+
     def get_attendance_by_batch_and_date(self, batch_id, date):
         conn = get_connection()
         try:

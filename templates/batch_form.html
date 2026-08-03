@@ -209,13 +209,51 @@
         margin-top: 0.25rem;
         display: block;
     }
+
+    .recs-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 0.5rem;
+        font-size: 0.88rem;
+    }
+    .recs-table th {
+        text-align: left;
+        padding: 0.75rem;
+        background-color: rgba(255, 255, 255, 0.05);
+        color: var(--text-main);
+        font-weight: 600;
+        border-bottom: 1px solid var(--border);
+    }
+    .recs-table td {
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--border);
+        color: var(--text-main);
+        vertical-align: top;
+    }
+    .recs-row {
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+    .recs-row:hover {
+        background-color: rgba(99, 102, 241, 0.15);
+    }
+    .recs-list {
+        margin: 0;
+        padding-left: 1.2rem;
+        list-style-type: disc;
+    }
+    .recs-list li {
+        margin-bottom: 0.25rem;
+    }
 </style>
 
 <div class="form-card">
     <div class="form-header">
         <h1 class="form-title">{{ action }} Batch</h1>
         <div class="form-subtitle">Fill in the batch details below to schedule training.</div>
+        <div class="form-subtitle" style="color: var(--primary); font-weight: 500; margin-top: 0.5rem;">For AI recommendation either select trainer or course</div>
     </div>
+
 
     <form method="POST" class="batch-form" id="batchForm"
           data-batch-id="{{ batch.batch_id or '' }}"
@@ -296,7 +334,7 @@
             <div class="form-group">
                 <label for="start_date">Start Date <span class="required-star">*</span></label>
                 <input type="date" id="start_date" name="start_date" value="{{ batch.start_date or '' }}" required>
-                <span class="hint-text">System recommendation: Start batches on a Monday.</span>
+                <span class="hint-text">Batch always starts on Monday</span>
             </div>
 
             <!-- End Date -->
@@ -304,7 +342,6 @@
                 <label for="end_date">End Date <span class="required-star">*</span></label>
                 <input type="date" id="end_date" name="end_date" value="{{ batch.end_date or '' }}" required>
                 <div id="calculated_end_date_badge" style="display: none;"></div>
-                <div id="calculated_project_date_badge" style="display: none;"></div>
             </div>
 
             <!-- Capacity & Enrolled -->
@@ -315,6 +352,16 @@
             </div>
 
 
+
+            <!-- AI Recommendation Section -->
+            <div id="ai-recommendation-container" style="display: none; margin-top: 1rem; margin-bottom: 2rem; padding: 1.5rem; background: rgba(30, 41, 59, 0.5); border: 1px dashed var(--primary); border-radius: 12px; grid-column: 1 / -1;">
+                <h3 style="margin-top: 0; color: var(--primary); display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ai-sparkles"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275Z"/></svg>
+                    AI Recommendation <span id="ai-recommendation-target" style="font-size: 0.9rem; font-weight: normal; color: var(--text-muted); margin-left: 0.5rem;"></span>
+                </h3>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem; margin-top: 0;">Click on a recommendation row below to auto-fill that slot, start date, and end date.</p>
+                <div id="ai-recommendation-content"></div>
+            </div>
 
             <!-- Location -->
             <div class="form-group full-width">

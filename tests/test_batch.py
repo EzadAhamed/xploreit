@@ -4,6 +4,8 @@ import sqlite3
 import os
 import sys
 
+os.environ["BATCH_PLANNER_DB"] = "test_batch_planner.db"
+
 # Ensure project root is in sys.path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -29,7 +31,7 @@ class TestBatchManagement(unittest.TestCase):
 
     def setUp(self):
         # Clear database tables before each test
-        conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "batch_planner.db"))
+        conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "test_batch_planner.db"))
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("DELETE FROM batch")
         conn.execute("DELETE FROM Course")
@@ -127,10 +129,6 @@ class TestBatchManagement(unittest.TestCase):
         res = self.batch_service.calculate_end_date(course_id, "2026-08-03", "Weekday Morning (9:30 AM - 11:30 AM)")
         self.assertEqual(res["end_date"], "2026-08-24")
 
-        # Project Date: 5 working days after 2026-08-24
-        # Tue Aug 25 (1), Wed Aug 26 (2), Thu Aug 27 (3), Fri Aug 28 (4), Mon Aug 31 (5) -> Project Date: 2026-08-31
-        self.assertEqual(res["project_date"], "2026-08-31")
-
     def test_03_trainer_conflict_and_skill_validation(self):
         """Test trainer scheduling conflict and skill alignment validation."""
         course_id = self._get_or_create_active_course("Python Web Development", "Python", duration_days=40)
@@ -142,7 +140,7 @@ class TestBatchManagement(unittest.TestCase):
             batch_name="Python Batch 1",
             course_id=course_id,
             trainer_id=trainer_id,
-            start_date="2026-09-01",
+            start_date="2026-08-31",
             end_date="2026-09-30",
             slot_type="Weekday Morning (9:30 AM - 11:30 AM)",
             mode="Offline",
@@ -158,8 +156,8 @@ class TestBatchManagement(unittest.TestCase):
                 batch_name="Python Batch 2",
                 course_id=course_id,
                 trainer_id=trainer_id,
-                start_date="2026-09-15",
-                end_date="2026-10-15",
+                start_date="2026-09-14",
+                end_date="2026-10-14",
                 slot_type="Weekday Morning (9:30 AM - 11:30 AM)",
                 mode="Offline",
                 max_capacity=20,
@@ -175,7 +173,7 @@ class TestBatchManagement(unittest.TestCase):
                 batch_name="Java Batch",
                 course_id=c_java_id,
                 trainer_id=trainer_id,  # Python trainer
-                start_date="2026-11-01",
+                start_date="2026-11-02",
                 end_date="2026-11-30",
                 slot_type="Weekday Afternoon (2:45 PM - 4:45 PM)",
                 mode="Offline",
@@ -194,7 +192,7 @@ class TestBatchManagement(unittest.TestCase):
             batch_name="Data Science Unassigned",
             course_id=course_id,
             trainer_id=None,
-            start_date="2026-11-01",
+            start_date="2026-11-02",
             end_date="2026-11-30",
             slot_type="Weekday Evening (5:00 PM - 7:00 PM)",
             mode="Online",
@@ -226,8 +224,8 @@ class TestBatchManagement(unittest.TestCase):
             "batch_code": "BTH-SEC-101",
             "batch_name": "Security Batch",
             "course_id": str(course_id),
-            "start_date": "2026-10-01",
-            "end_date": "2026-10-30",
+            "start_date": "2026-10-05",
+            "end_date": "2026-11-30",
             "slot_type": "Weekday Morning (9:30 AM - 11:30 AM)",
             "mode": "Offline",
             "max_capacity": "25",
@@ -236,12 +234,11 @@ class TestBatchManagement(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
 
         # GET /api/calculate-end-date
-        response = self.client.get(f"/api/calculate-end-date?course_id={course_id}&start_date=2026-10-01&slot_type=Weekday%20Morning%20(9:30%20AM%20-%2011:30%20AM)")
+        response = self.client.get(f"/api/calculate-end-date?course_id={course_id}&start_date=2026-10-05&slot_type=Weekday%20Morning%20(9:30%20AM%20-%2011:30%20AM)")
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
         self.assertTrue(data["success"])
         self.assertIn("end_date", data)
-        self.assertIn("project_date", data)
 
     # --- Helpers ---
     def _get_or_create_active_course(self, name, tech, duration_days=40):
@@ -278,7 +275,7 @@ class TestBatchManagement(unittest.TestCase):
         return None
 
     def _create_test_student(self, name, email, phone, course_id, batch_id=None):
-        conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "batch_planner.db"))
+        conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "test_batch_planner.db"))
         cursor = conn.cursor()
         cursor.execute('''
             INSERT INTO student (full_name, email, phone, qualification, created_by, updated_by)
@@ -315,7 +312,7 @@ class TestBatchManagement(unittest.TestCase):
             batch_name="Python Automation Batch",
             course_id=course_python,
             trainer_id=trainer_py,
-            start_date="2026-09-01",
+            start_date="2026-08-31",
             end_date="2026-09-30",
             slot_type="Weekday Morning (9:30 AM - 11:30 AM)",
             mode="Offline",
@@ -330,7 +327,7 @@ class TestBatchManagement(unittest.TestCase):
         self.assertEqual(batch["enrolled_count"], 2)
 
         # Verify student records updated with batch_id in student_register
-        conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "batch_planner.db"))
+        conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "test_batch_planner.db"))
         cursor = conn.cursor()
         cursor.execute("SELECT batch_id FROM student_register WHERE student_id = ? AND course_id = ?", (s1, course_python))
         reg1_batch_id = cursor.fetchone()[0]
@@ -348,7 +345,7 @@ class TestBatchManagement(unittest.TestCase):
                 batch_name="Error Python Batch",
                 course_id=course_python,
                 trainer_id=trainer_py,
-                start_date="2026-09-01",
+                start_date="2026-08-31",
                 end_date="2026-09-30",
                 slot_type="Weekday Morning (9:30 AM - 11:30 AM)",
                 mode="Offline",
@@ -364,7 +361,7 @@ class TestBatchManagement(unittest.TestCase):
                 batch_name="Cap Python Batch",
                 course_id=course_python,
                 trainer_id=trainer_py,
-                start_date="2026-09-01",
+                start_date="2026-08-31",
                 end_date="2026-09-30",
                 slot_type="Weekday Midday (11:45 AM - 1:45 PM)",
                 mode="Offline",
@@ -397,16 +394,16 @@ class TestBatchManagement(unittest.TestCase):
 
         # 5. Test schedule conflict validations on APIs and Backend
         # Test trainer conflict API
-        response = self.client.get(f"/api/courses/{course_python}/trainers?slot_type=Weekday%20Morning%20(9:30%20AM%20-%2011:30%20AM)&start_date=2026-09-10&end_date=2026-09-20")
+        response = self.client.get(f"/api/courses/{course_python}/trainers?slot_type=Weekday%20Morning%20(9:30%20AM%20-%2011:30%20AM)&start_date=2026-09-07&end_date=2026-09-18")
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
         self.assertTrue(data["success"])
         trainer_item = next(t for t in data["trainers"] if t["trainer_id"] == trainer_py)
         self.assertTrue(trainer_item["has_conflict"])
         self.assertEqual(trainer_item["conflict_batch_name"], "Python Automation Batch")
-
+ 
         # Test student conflict API
-        response = self.client.get(f"/api/courses/{course_python}/students?slot_type=Weekday%20Morning%20(9:30%20AM%20-%2011:30%20AM)&start_date=2026-09-10&end_date=2026-09-20")
+        response = self.client.get(f"/api/courses/{course_python}/students?slot_type=Weekday%20Morning%20(9:30%20AM%20-%2011:30%20AM)&start_date=2026-09-07&end_date=2026-09-18")
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
         self.assertTrue(data["success"])
@@ -419,11 +416,11 @@ class TestBatchManagement(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx3:
             self.batch_service.create_batch(
                 batch_code="BTH-PY-CONF",
-                batch_name="Conf Batch",
+                batch_name="Conflict Python Batch",
                 course_id=course_python,
-                trainer_id=trainer_py, 
-                start_date="2026-09-10",
-                end_date="2026-09-20",
+                trainer_id=None,
+                start_date="2026-09-07",
+                end_date="2026-09-18",
                 slot_type="Weekday Morning (9:30 AM - 11:30 AM)",
                 mode="Offline",
                 max_capacity=5,
