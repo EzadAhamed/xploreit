@@ -188,3 +188,18 @@
 2026-08-03 12:44:44,206 - INFO - Recorded availability for trainer 4 on 2026-10-06: status=0
 2026-08-03 12:44:44,439 - INFO - Successfully created trainer: name='Sub Trainer', email='sub@test.com'
 2026-08-03 12:44:44,457 - INFO - Recorded availability for trainer 4 on 2026-10-07: status=0
+2026-08-03 13:25:17,878 - INFO - Successfully created trainer: name='Python Expert', email='pyexpert@example.com'
+2026-08-03 13:25:20,052 - INFO - Successfully created trainer: name='Trainer Python', email='py_trainer@test.com'
+2026-08-03 13:25:20,070 - INFO - Successfully created trainer: name='Trainer Java', email='jv_trainer@test.com'
+2026-08-03 13:25:20,994 - INFO - Successfully created trainer: name='Main Trainer', email='main@test.com'
+2026-08-03 13:25:21,229 - INFO - Recorded availability for trainer 4 on 2026-10-06: status=0
+2026-08-03 13:25:21,527 - INFO - Successfully created trainer: name='Sub Trainer', email='sub@test.com'
+2026-08-03 13:25:21,545 - INFO - Recorded availability for trainer 4 on 2026-10-07: status=0
+2026-08-04 13:35:51,966 - INFO - Successfully created trainer: name='Python Expert', email='pyexpert@example.com'
+2026-08-04 13:35:54,140 - INFO - Successfully created trainer: name='Trainer Python', email='py_trainer@test.com'
+2026-08-04 13:35:54,155 - INFO - Successfully created trainer: name='Trainer Java', email='jv_trainer@test.com'
+2026-08-04 13:35:54,945 - INFO - Successfully created trainer: name='Main Trainer', email='main@test.com'
+2026-08-04 13:35:55,110 - INFO - Recorded availability for trainer 4 on 2026-10-06: status=0
+2026-08-04 13:35:55,220 - INFO - Successfully created trainer: name='Sub Trainer', email='sub@test.com'
+2026-08-04 13:35:55,236 - INFO - Recorded availability for trainer 4 on 2026-10-07: status=0
+2026-08-04 13:42:12,236 - INFO - Successfully updated trainer ID 18: name='Shrwin Prince'
