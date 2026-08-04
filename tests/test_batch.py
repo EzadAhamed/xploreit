@@ -7,6 +7,9 @@ import sys
 # Ensure project root is in sys.path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+TEST_DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "test_batch_planner.db")
+os.environ["DATABASE_PATH"] = TEST_DB_PATH
+
 from app import app
 from database.db import initialize_database
 from models.batch import BatchModel
@@ -20,6 +23,7 @@ class TestBatchManagement(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.test_db_path = TEST_DB_PATH
         initialize_database()
         cls.batch_model = BatchModel()
         cls.course_model = CourseModel()
@@ -27,9 +31,17 @@ class TestBatchManagement(unittest.TestCase):
         cls.app = app
         cls.client = cls.app.test_client()
 
+    @classmethod
+    def tearDownClass(cls):
+        if hasattr(cls, 'test_db_path') and os.path.exists(cls.test_db_path):
+            try:
+                os.remove(cls.test_db_path)
+            except Exception:
+                pass
+
     def setUp(self):
-        # Clear database tables before each test
-        conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "batch_planner.db"))
+        # Clear database tables in test database before each test
+        conn = sqlite3.connect(self.test_db_path)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("DELETE FROM batch")
         conn.execute("DELETE FROM Course")
@@ -126,10 +138,6 @@ class TestBatchManagement(unittest.TestCase):
         # Mon Aug 24 (15) -> End Date: 2026-08-24
         res = self.batch_service.calculate_end_date(course_id, "2026-08-03", "Weekday Morning (9:30 AM - 11:30 AM)")
         self.assertEqual(res["end_date"], "2026-08-24")
-
-        # Project Date: 5 working days after 2026-08-24
-        # Tue Aug 25 (1), Wed Aug 26 (2), Thu Aug 27 (3), Fri Aug 28 (4), Mon Aug 31 (5) -> Project Date: 2026-08-31
-        self.assertEqual(res["project_date"], "2026-08-31")
 
     def test_03_trainer_conflict_and_skill_validation(self):
         """Test trainer scheduling conflict and skill alignment validation."""
@@ -241,7 +249,6 @@ class TestBatchManagement(unittest.TestCase):
         data = response.get_json()
         self.assertTrue(data["success"])
         self.assertIn("end_date", data)
-        self.assertIn("project_date", data)
 
     # --- Helpers ---
     def _get_or_create_active_course(self, name, tech, duration_days=40):
@@ -551,6 +558,29 @@ class TestBatchManagement(unittest.TestCase):
         # Suggested start date should search from 2026-09-11 (Friday) and suggest next Monday, 2026-09-14
         suggested = self.batch_service.suggest_start_date(course_id)
         self.assertEqual(suggested, "2026-09-14")
+
+    def test_11_hybrid_ai_recommendations(self):
+        """Test hybrid AI recommendation endpoints for courses and trainers."""
+        course_id = self._get_or_create_active_course("AI Machine Learning", "AI", duration_days=10)
+        trainer_id = self._create_test_trainer("AI Guru", "aiguru@test.com", "9988776655", "AI Machine Learning, Python")
+
+        # Test Course Recommendation API
+        resp_c = self.client.get(f"/api/recommendations/course/{course_id}")
+        self.assertEqual(resp_c.status_code, 200)
+        data_c = resp_c.get_json()
+        self.assertTrue(data_c["success"])
+        self.assertIn("recommendation_text", data_c)
+        self.assertEqual(data_c["structured_data"]["course_name"], "AI Machine Learning")
+        self.assertEqual(len(data_c["structured_data"]["slots"]), 4)
+
+        # Test Trainer Recommendation API
+        resp_t = self.client.get(f"/api/recommendations/trainer/{trainer_id}")
+        self.assertEqual(resp_t.status_code, 200)
+        data_t = resp_t.get_json()
+        self.assertTrue(data_t["success"])
+        self.assertIn("recommendation_text", data_t)
+        self.assertEqual(data_t["structured_data"]["trainer_name"], "AI Guru")
+        self.assertEqual(len(data_t["structured_data"]["slots"]), 4)
 
 
 

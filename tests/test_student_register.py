@@ -6,6 +6,9 @@ import sys
 # Ensure project root is in sys.path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+TEST_DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "test_batch_planner.db")
+os.environ["DATABASE_PATH"] = TEST_DB_PATH
+
 from database.db import initialize_database
 from models.student import StudentModel
 from models.course import CourseModel
@@ -16,15 +19,24 @@ class TestStudentRegister(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.test_db_path = TEST_DB_PATH
         initialize_database()
         cls.student_model = StudentModel()
         cls.course_model = CourseModel()
         cls.batch_model = BatchModel()
         cls.register_service = StudentRegisterService()
 
+    @classmethod
+    def tearDownClass(cls):
+        if hasattr(cls, 'test_db_path') and os.path.exists(cls.test_db_path):
+            try:
+                os.remove(cls.test_db_path)
+            except Exception:
+                pass
+
     def setUp(self):
-        # Clear tables
-        conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "database", "batch_planner.db"))
+        # Clear tables in test database
+        conn = sqlite3.connect(self.test_db_path)
         conn.execute("DELETE FROM student_register")
         conn.execute("DELETE FROM student")
         conn.execute("DELETE FROM batch")

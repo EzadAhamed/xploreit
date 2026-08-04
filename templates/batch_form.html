@@ -215,14 +215,17 @@
     <div class="form-header">
         <h1 class="form-title">{{ action }} Batch</h1>
         <div class="form-subtitle">Fill in the batch details below to schedule training.</div>
+        <div class="form-subtitle" style="color: var(--primary, #6366f1); margin-top: 0.35rem; font-weight: 500;">For AI Recommendation either select trainer or course</div>
     </div>
 
     <form method="POST" class="batch-form" id="batchForm"
           data-batch-id="{{ batch.batch_id or '' }}"
           data-initial-trainer="{{ batch.trainer_id or '' }}"
           data-initial-students="{{ batch_student_ids | tojson | safe if batch_student_ids else '[]' }}">
-        <div class="form-grid">
+        
 
+
+        <div class="form-grid">
 
             <!-- Batch Name -->
             <div class="form-group">
@@ -296,7 +299,7 @@
             <div class="form-group">
                 <label for="start_date">Start Date <span class="required-star">*</span></label>
                 <input type="date" id="start_date" name="start_date" value="{{ batch.start_date or '' }}" required>
-                <span class="hint-text">System recommendation: Start batches on a Monday.</span>
+                <span class="hint-text">Batch always starts on Monday.</span>
             </div>
 
             <!-- End Date -->
@@ -304,7 +307,6 @@
                 <label for="end_date">End Date <span class="required-star">*</span></label>
                 <input type="date" id="end_date" name="end_date" value="{{ batch.end_date or '' }}" required>
                 <div id="calculated_end_date_badge" style="display: none;"></div>
-                <div id="calculated_project_date_badge" style="display: none;"></div>
             </div>
 
             <!-- Capacity & Enrolled -->
@@ -312,6 +314,18 @@
                 <label for="max_capacity">Max Capacity <span class="required-star">*</span></label>
                 <input type="number" id="max_capacity" name="max_capacity" value="{{ batch.max_capacity or 30 }}"
                     min="1" required>
+            </div>
+
+            <!-- Dynamic AI Recommendation Output Display -->
+            <div class="form-group full-width" id="ai_recommendation_container" style="display: none;">
+                <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 10px; padding: 1.25rem;">
+                    <div style="font-weight: 700; font-size: 1.05rem; color: #10b981; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.4rem;">
+                        ✨ AI Recommendation:
+                    </div>
+                    <div id="ai_recommendation_text" style="font-size: 0.92rem; line-height: 1.6; color: var(--text-main); white-space: pre-line;">
+                        <!-- Recommendation content loaded dynamically -->
+                    </div>
+                </div>
             </div>
 
 
