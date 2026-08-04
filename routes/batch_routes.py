@@ -3,11 +3,13 @@ from services.batch_service import BatchService
 from services.course_service import CourseService
 from services.trainer_service import get_all_trainers
 from services.student_service import StudentService
+from services.ai_recommendation_service import AIRecommendationService
 
 batch_bp = Blueprint("batch_bp", __name__)
 batch_service = BatchService()
 course_service = CourseService()
 student_service = StudentService()
+ai_recommendation_service = AIRecommendationService()
 
 
 @batch_bp.route("/batches")
@@ -263,7 +265,7 @@ def api_suggest_start_date():
 @batch_bp.route("/api/calculate-end-date")
 def api_calculate_end_date():
     """
-    AJAX endpoint for automatic end date and project submission date estimation.
+    AJAX endpoint for automatic end date estimation.
     """
     course_id = request.args.get("course_id")
     start_date = request.args.get("start_date")
@@ -275,9 +277,33 @@ def api_calculate_end_date():
     try:
         res = batch_service.calculate_end_date(course_id, start_date, slot_type)
         if isinstance(res, dict):
-            return jsonify({"success": True, "end_date": res.get("end_date"), "project_date": res.get("project_date")})
+            return jsonify({"success": True, "end_date": res.get("end_date")})
         return jsonify({"success": True, "end_date": res})
     except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+
+@batch_bp.route("/api/recommendations/course/<int:course_id>")
+def api_recommend_by_course(course_id):
+    """
+    AJAX endpoint for course-based hybrid AI recommendation.
+    """
+    try:
+        data = ai_recommendation_service.get_course_recommendations(course_id)
+        return jsonify({"success": True, **data})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+
+@batch_bp.route("/api/recommendations/trainer/<int:trainer_id>")
+def api_recommend_by_trainer(trainer_id):
+    """
+    AJAX endpoint for trainer-based hybrid AI recommendation.
+    """
+    try:
+        data = ai_recommendation_service.get_trainer_recommendations(trainer_id)
+        return jsonify({"success": True, **data})
+    except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 400
 
 

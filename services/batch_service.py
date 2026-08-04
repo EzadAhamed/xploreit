@@ -28,19 +28,47 @@ class BatchService:
             
         return code
 
-    def _check_trainer_skill_alignment(self, trainer_skills, course_name):
+    def _check_trainer_skill_alignment(self, trainer_skills, course_info):
         """
-        Checks if trainer skills match the course name.
+        Checks if trainer skills match the course name or technology stack.
         """
-        if not trainer_skills or not course_name:
+        if not trainer_skills:
             return True
 
-        skills_list = [s.strip().lower() for s in trainer_skills.split(',')]
-        return course_name.strip().lower() in skills_list
+        if isinstance(course_info, dict):
+            c_name = course_info.get("course_name", "")
+            c_stack = course_info.get("technology_stack", "")
+        elif isinstance(course_info, str):
+            c_name = course_info
+            c_stack = ""
+        else:
+            return True
+
+        clean_course_name = re.sub(r'\s+', ' ', str(c_name).lower()).strip()
+        clean_course_stack = re.sub(r'\s+', ' ', str(c_stack).lower()).strip()
+        if not clean_course_name and not clean_course_stack:
+            return True
+
+        raw_skills = [re.sub(r'\s+', ' ', str(s).lower()).strip() for s in str(trainer_skills).split(',') if s.strip()]
+        stop_words = {'course', 'training', 'the', 'and', 'a', 'to', 'in', 'for', 'of', 'with', 'full', 'stack', 'basics'}
+
+        for skill in raw_skills:
+            if not skill:
+                continue
+            words = [w for w in skill.split() if w not in stop_words and len(w) > 1]
+            if not words:
+                if skill in clean_course_name or skill in clean_course_stack:
+                    return True
+            else:
+                for w in words:
+                    if w in clean_course_name or w in clean_course_stack:
+                        return True
+
+        return False
 
     def calculate_end_date(self, course_id, start_date_str, slot_type):
         """
-        Calculates estimated end date and project submission date based on Course duration,
+        Calculates estimated end date based on Course duration and
         Slot Type, skipping weekends and calendar_event public holidays.
         """
         if not course_id or not start_date_str or not slot_type:
@@ -99,29 +127,8 @@ class BatchService:
 
         end_date_str = current_date.strftime("%Y-%m-%d")
 
-        # Project submission buffer: 5 working days after end_date
-        proj_date = current_date + datetime.timedelta(days=1)
-        working_days = 0
-        p_days_iterated = 0
-
-        while working_days < 5 and p_days_iterated < max_days:
-            p_weekday = proj_date.weekday()
-            p_date_str = proj_date.strftime("%Y-%m-%d")
-            p_is_holiday = p_date_str in holidays
-
-            if p_weekday < 5 and not p_is_holiday:
-                working_days += 1
-
-            if working_days < 5:
-                proj_date += datetime.timedelta(days=1)
-
-            p_days_iterated += 1
-
-        project_date_str = proj_date.strftime("%Y-%m-%d")
-
         return {
-            "end_date": end_date_str,
-            "project_date": project_date_str
+            "end_date": end_date_str
         }
 
     def suggest_start_date(self, course_id):
@@ -164,7 +171,7 @@ class BatchService:
         
         matched_trainers = []
         for t in active_trainers:
-            if self._check_trainer_skill_alignment(t.get('skills'), course.get('course_name')):
+            if self._check_trainer_skill_alignment(t.get('skills'), course):
                 trainer_data = dict(t)
                 trainer_data['has_conflict'] = False
                 trainer_data['conflict_batch_name'] = None
@@ -186,7 +193,7 @@ class BatchService:
         valid_students = []
         for s in students:
             # Skip students who are already assigned to a different batch for this course
-            if s.get("batch_id") and str(s.get("batch_id")) != str(exclude_batch_id):
+            if s.get("batch_id") and exclude_batch_id and str(s.get("batch_id")) != str(exclude_batch_id):
                 continue
                 
             s['has_conflict'] = False
@@ -269,7 +276,7 @@ class BatchService:
             if trainer.get("status") != "Active":
                 raise ValueError(f"Assigned trainer '{trainer.get('full_name')}' is Inactive.")
 
-            if not self._check_trainer_skill_alignment(trainer.get("skills"), course.get("course_name")):
+            if not self._check_trainer_skill_alignment(trainer.get("skills"), course):
                 raise ValueError(
                     f"Trainer skills ({trainer.get('skills')}) do not align with course ({course.get('course_name')})."
                 )
@@ -277,7 +284,7 @@ class BatchService:
         # Validate Course trainer assignment
         if clean_trainer_id and trainer:
             # Enforce that the selected trainer is assigned/aligned to the selected course
-            if not self._check_trainer_skill_alignment(trainer.get("skills"), course.get("course_name")):
+            if not self._check_trainer_skill_alignment(trainer.get("skills"), course):
                 raise ValueError(f"Selected trainer is not assigned to the selected course.")
 
         if not start_date or not end_date:
@@ -972,7 +979,7 @@ class BatchService:
                 continue
                 
             # 3. Must be qualified (skills align with course tech stack)
-            if not self._check_trainer_skill_alignment(t.get("skills"), course.get("course_name")):
+            if not self._check_trainer_skill_alignment(t.get("skills"), course):
                 continue
                 
             # 4. Must be available on that day (availability_status == 1)
