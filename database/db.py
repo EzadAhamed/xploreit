@@ -20,11 +20,13 @@ def get_connection():
     Creates and returns a SQLite database connection.
     """
 
-    connection = sqlite3.connect(DATABASE_NAME)
+    connection = sqlite3.connect(DATABASE_NAME, timeout=30)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA journal_mode = WAL")
 
     return connection
+
 
 
 def run_batch_sessions_migration():

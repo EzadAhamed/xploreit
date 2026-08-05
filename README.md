@@ -3,189 +3,117 @@
 
 > **AI-powered Training Institute Management Platform**
 
-AI Batch Planner is a full-stack Training Institute Management System built with **Flask**, **SQLite3**, **HTML**, **CSS**, **JavaScript**, and **OpenAI API**. It helps training institutes manage trainers, students, courses, batches, attendance, assessments, reviews, scheduling, reporting, and AI-assisted planning.
+AI Batch Planner is a full-stack Training Institute Management System built with **Flask**, **SQLite3**, **HTML5**, **CSS3**, **JavaScript**, and **Groq API (Llama 3.3 70B)**. It helps training institutes manage trainers, students, courses, batches, attendance, assessments, reviews, scheduling, reporting, and hybrid AI-assisted batch planning.
 
 ---
 
 # Table of Contents
 
-1. Overview
-2. Features
-3. Technology Stack
-4. Architecture
-5. Project Structure
-6. Folder Responsibilities
-7. Request Flow
-8. Getting Started
-9. Roadmap
-10. Future Enhancements
-11. Contributing
-12. License
+1. [Overview](#overview)
+2. [Features](#features)
+3. [Technology Stack](#technology-stack)
+4. [Architecture](#architecture)
+5. [Project Structure](#project-structure)
+6. [Folder Responsibilities](#folder-responsibilities)
+7. [Request Flow](#request-flow)
+8. [Getting Started](#getting-started)
+9. [Roadmap](#roadmap)
+10. [Future Enhancements](#future-enhancements)
+11. [Contributing](#contributing)
+12. [License](#license)
+13. [Authors](#authors)
 
 ---
 
 # Features
 
-## ✅ Administration
-- Dashboard with live statistics (trainers, students, courses, batches)
-- Recent activity panels (recently added trainers, courses, batches)
-- Authentication (Planned)
-- Role-based Access (Planned)
+## 🤖 Hybrid AI Recommendation Engine
+- **Course-Based Recommendations** (`/api/recommendations/course/<course_id>`):
+  - Searches up to 52 weeks ahead for the earliest feasible start date across 4 standard daily slots.
+  - Automatically filters active trainers based on skill alignment with course technology stack.
+  - Checks trainer schedule conflicts to recommend available slots and trainers.
+- **Trainer-Based Recommendations** (`/api/recommendations/trainer/<trainer_id>`):
+  - Evaluates trainer availability across 4 standard daily slots against all matching courses.
+  - Returns start dates, end dates, and feasible courses per slot.
+- **Groq LLM Integration**:
+  - Uses `llama-3.3-70b-versatile` via Groq API to format rule-based schedule outputs into professional, natural-language batch planning advice.
+  - Includes a zero-breakage rule-based fallback generator if the API key is unconfigured or network requests fail.
+- **Dynamic Batch Form Integration**:
+  - Automatically fetches and displays real-time AI recommendations when selecting a course or trainer on the Batch Creation page (`templates/batch_form.html`, `static/js/batch.js`).
+
+---
+
+## ✅ Administration & Dashboard
+- Live dashboard with real-time statistics (total trainers, courses, batches, enrolled students).
+- Quick-access activity panels showing recently added trainers, courses, and batches.
 
 ---
 
 ## ✅ Trainer Management
-- Add / Edit / Delete Trainer
-- Skills (multi-select from standardized list)
-- Qualifications & Experience
-- Date of Joining
-- Trainer Status (Active / Inactive)
-- Trainer Detail Page
-- Trainer Search & Filter (by keyword, status)
-- Trainer Statistics (total, active, inactive, avg experience)
-- **Trainer Availability Management**
-  - Mark trainer availability per date (Available / Leave / Training)
-  - View all availability records
-  - Edit / Delete availability records
-- **Calendar Events (Public Holidays)**
-  - Create / Delete calendar holiday events
-  - Used to skip holidays during batch scheduling
-- **Audit Logging**
-  - All create/update/delete trainer actions logged to `trainer_audit.log`
+- Trainer CRUD (Create, Read, Update, Delete).
+- Multi-select skills alignment, qualifications, experience years, joining date, and status (Active/Inactive).
+- Trainer Detail Page with workload summary and active batch assignments.
+- Trainer Search & Filter (by keyword, status).
+- **Trainer Availability Management**:
+  - Log trainer availability by date (`Available`, `Leave`, `Training`).
+- **Calendar Events (Public Holidays)**:
+  - Manage institute public holidays used by the scheduler to skip non-working days.
+- **Audit Logging**:
+  - Administrative trainer changes logged to `trainer_audit.log`.
 
 ---
 
 ## ✅ Course Management
-- Course CRUD (Create, Read, Update, Delete)
-- Course Name, Duration (hours/days), Technology Stack
-- Course Status (Active / Inactive)
-- Batch Mapping
-- Course Statistics (total, active, inactive)
-- Filter Active Courses for batch assignment
+- Course CRUD (Create, Read, Update, Delete).
+- Track course name, duration (hours & days), technology stack, and active status.
+- Course statistics and active course filtering for batch allocation.
 
 ---
 
-## ✅ Student Management
-- Student CRUD (Create, Read, Update, Delete)
-- Fields: Full Name, Email, Phone, Qualification
-- Student Search (by keyword)
-- Student list view
+## ✅ Student Management & Registration
+- Student CRUD (Create, Read, Update, Delete).
+- Student registration and course enrollment system (`student_register`).
+- **Automatic Status Management**:
+  - Transitions from `registered` → `assigned` upon batch allocation.
+  - Handles status logic: `registered`, `assigned`, `discontinued`, `break`, `completed`, `hold`.
+- Automatic enrolled count updates on batches upon student assignment.
 
 ---
 
-## ✅ Student Registration (Course Enrollment)
-- Register a student to a course with optional batch assignment
-- Enrollment Date, Status tracking
-- **Status Auto-Management**:
-  - `registered` → `assigned` when batch allocated
-  - `hold` when student is already assigned to another batch
-- Edit / Delete registration records
-- Search registrations
-- Batch enrolled count auto-incremented / decremented on changes
-- Supported Statuses: `registered`, `assigned`, `discontinued`, `break`, `completed`, `hold`
+## ✅ Batch Management & Intelligent Scheduling
+- Create, edit, and delete training batches with unique auto-generated codes (`BATCH-YYYY-XXX`).
+- Assign course, trainer, capacity, mode (Online/Offline/Hybrid), and location.
+- **Smart End Date & Project Submission Calculator**:
+  - Auto-computes batch completion and project submission dates based on duration, slot type, weekends, and public holidays.
+- **Trainer Skill Alignment & Conflict Validation**:
+  - Verifies trainer skill qualification for course tech stack prior to batch creation.
+  - Detects trainer schedule conflicts across overlapping batch time slots.
+- **Automated Batch Sessions Generation**:
+  - Auto-populates daily batch session entries with substitute trainer support and session status tracking (`Scheduled`, `Completed`, `Trainer Leave`, `Cancelled`).
 
 ---
 
-## ✅ Batch Management
-- Create / Edit / Delete Batch
-- Assign Course and Trainer
-- Auto-generate unique Batch Code (`BATCH-YYYY-XXX`)
-- Schedule Start Date / End Date
-- Slot Type: Morning / Afternoon / Evening / Weekend
-- Batch Mode: Online / Offline / Hybrid
-- Max Capacity & Enrolled Count tracking
-- Batch Status: Upcoming / Active / Completed / Cancelled
-- **Smart End Date Calculator**
-  - Automatically calculates end date based on course duration + slot type
-  - Skips weekends and public holidays (from calendar events)
-  - Also calculates project submission date
-- **Trainer Skill Alignment Check**
-  - Validates that trainer skills match course technology stack before batch creation
-- **Batch Details Page**
-  - Full batch info, enrolled students list
-  - Trainer workload check
-  - Batch session schedule (daily session log)
-- **Session Scheduling (Batch Sessions)**
-  - Auto-generate daily batch sessions on save
-  - Session statuses: Scheduled / Completed / Trainer Leave / Cancelled
-  - Reschedule batch sessions
-  - Mark sessions with substitute trainers
-  - Bulk reschedule support
-- **Batch Filtering**
-  - Filter by status, course, trainer, mode, keyword search
+## ✅ Attendance Management
+- **Trainer Session Attendance**:
+  - Track batch session statuses, mark trainer leave, and assign substitute trainers.
+- **Student Attendance**:
+  - Mark daily attendance (`Present`, `Absent`, `Late`) with student remarks.
+  - Prevents future date attendance entries and generates batch attendance reports.
 
 ---
 
-## ✅ Trainer Attendance (Batch Sessions)
-- View daily batch session calendar / attendance
-- Mark session status: Conducted / Leave / Cancelled
-- Assign substitute trainer on leave
-- Monthly attendance report per batch
-- Attendance dashboard
+## ✅ Assessments & Reviews
+- Create assessments per batch with custom maximum marks and schedules.
+- Enter and validate student marks against maximum limits.
+- Student, trainer, and batch review submission system.
 
 ---
 
-## ✅ Student Attendance
-- Student Attendance Dashboard
-- Mark student attendance for a batch on a date
-  - Statuses: Present / Absent / Late
-  - Add remarks per student
-- View batch-wise student attendance report
-- Prevents marking future-date attendance
-
----
-
-## ✅ Assessments
-- Create Assessments for a batch (title, max marks, date, description)
-- View all assessments
-- **Enter Marks per student**
-  - Marks entry form
-  - Marks validation against max marks
-- View assessment marks report per batch
-- Search / filter assessments
-
----
-
-## ✅ Reviews
-- Add student/trainer/batch reviews
-- View all reviews
-- Filter by batch / reviewer type
-- Edit / Delete reviews
-
----
-
-## ✅ Reports (Analytics Dashboard)
-- Comprehensive monthly report dashboard with filters:
-  - Filter by Year, Month, Course, Batch, Trainer
-- **Summary Cards**:
-  - Active batches, Classes scheduled, Completion rate
-  - New student enrollments, Average attendance %
-- **Batch Summary Table**
-  - Per-batch: sessions scheduled, conducted, leave, trainer leave %, attendance %
-- **Trainer Summary Table**
-  - Per-trainer: sessions, leave days, attendance rate
-- **Student Summary Table**
-  - Per-student: classes attended, absent, attendance rate
-- **Attendance Summary**
-  - Present / Absent / Late counts
-- **Assessment Summary**
-  - Total assessments, avg marks, top/bottom performers
-- **Batch Schedule Changes**
-  - Track rescheduled sessions, substitute trainers
-- **Charts**:
-  - Monthly attendance trend (bar/line chart)
-  - Student enrollment trend (bar chart)
-- **CSV Export**
-  - Export full report as CSV file
-
----
-
-## ⚙️ AI (Planned)
-- Trainer Recommendation
-- Batch Planning
-- Availability Prediction
-- Natural Language Queries
-- AI Schedule Explanation
+## ✅ Analytics & Exportable Reports
+- Monthly institute analytics dashboard with multi-criteria filters (year, month, course, batch, trainer).
+- Summary cards: active batches, scheduled classes, completion rate, average attendance.
+- Comprehensive breakdown tables for batches, trainers, and students.
+- CSV report export capability.
 
 ---
 
@@ -193,29 +121,44 @@ AI Batch Planner is a full-stack Training Institute Management System built with
 
 | Layer | Technology |
 |---|---|
-| Backend | Flask (Python) |
-| Database | SQLite3 |
-| Frontend | HTML + CSS + JavaScript |
-| AI | OpenAI API (Planned) |
-| Version Control | Git |
+| **Backend Framework** | Flask 3.1.3 (Python) |
+| **Server / WSGI** | Uvicorn 0.51.0 |
+| **Database** | SQLite3 (with foreign key enforcement) |
+| **AI / LLM** | Groq API (`llama-3.3-70b-versatile`) + Rule-Based Feasibility Engine |
+| **Frontend** | HTML5, Vanilla CSS3, JavaScript (ES6+ Fetch API) |
+| **Utilities** | Python `holidays` library |
+| **Testing** | Python `unittest` framework |
 
 ---
 
 # Architecture
 
-```
-Browser
-    │
-HTML/CSS/JavaScript
-    │
-Routes (Controllers)
-    │
-Services (Business Logic)
-    ├──────────────┐
-    ▼              ▼
-Models         AI Modules
-    │              │
-SQLite       OpenAI API
+```text
+               ┌────────────────────────┐
+               │    Browser / Client    │
+               └───────────┬────────────┘
+                           │ HTTP / AJAX
+                           ▼
+               ┌────────────────────────┐
+               │ Flask Routes & APIs    │
+               └───────────┬────────────┘
+                           │
+             ┌─────────────┴─────────────┐
+             ▼                           ▼
+   ┌───────────────────┐       ┌───────────────────┐
+   │ Business Services │       │  Groq LLM Service │
+   └─────────┬─────────┘       └─────────┬─────────┘
+             │                           │
+   ┌─────────┴─────────┐                 ▼
+   ▼                   ▼         ┌─────────────────┐
+┌────────┐   ┌─────────────────┐ │ Groq Cloud API  │
+│ Models │   │ Rule Engine     │ │ (Llama 3.3 70B) │
+└───┬────┘   │ (Sched Feasib.) │ └─────────────────┘
+    │        └─────────────────┘
+    ▼
+┌────────┐
+│ SQLite │
+└────────┘
 ```
 
 ---
@@ -225,264 +168,243 @@ SQLite       OpenAI API
 ```text
 ai-batch-planner/
 │
-├── app.py
-├── config.py
-├── requirements.txt
-├── README.md
-├── .env
-├── .gitignore
-├── trainer_audit.log
+├── app.py                         # Flask entrypoint & dashboard routes
+├── requirements.txt               # Dependencies (Flask, Groq, Uvicorn, Holidays)
+├── README.md                      # Project documentation
+├── .env                           # Environment variables (GROQ_API_KEY, GROQ_MODEL)
+├── .env.example                   # Sample environment config
+├── .gitignore                     # Git exclusions
+├── trainer_audit.log              # Administrative action audit log
+├── database.db / batch_planner.db # SQLite database
 │
-├── database/
-│   ├── batch_planner.db
-│   ├── db.py
-│   └── schema.sql
+├── database/                      # Database connection & migrations
+│   ├── db.py                      # Connection helper & schema initialization
+│   └── schema.sql                 # SQL tables & triggers DDL
 │
-├── models/
-│   ├── trainer.py
-│   ├── course.py
-│   ├── student.py
-│   ├── student_register.py            ← NEW
-│   ├── batch.py
-│   ├── student_attendance.py          ← NEW
-│   ├── assessment.py
-│   └── review.py
+├── models/                        # SQL Data Access Layer
+│   ├── trainer.py                 # Trainer & availability queries
+│   ├── course.py                  # Course queries
+│   ├── student.py                 # Student queries
+│   ├── student_register.py        # Student course enrollment queries
+│   ├── batch.py                   # Batch & session queries
+│   ├── student_attendance.py      # Student attendance queries
+│   ├── assessment.py              # Assessment & marks queries
+│   └── review.py                  # Review queries
 │
-├── routes/
-│   ├── trainer_routes.py
-│   ├── course_routes.py
-│   ├── student_routes.py
-│   ├── batch_routes.py
-│   ├── attendance_routes.py
-│   ├── student_attendance_routes.py   ← NEW
-│   ├── assessment_routes.py
-│   ├── review_routes.py
-│   └── report_routes.py              ← NEW
+├── routes/                        # Flask Blueprints (Controllers)
+│   ├── trainer_routes.py          # Trainer endpoints
+│   ├── course_routes.py           # Course endpoints
+│   ├── student_routes.py          # Student endpoints
+│   ├── batch_routes.py            # Batch & AI recommendation API endpoints
+│   ├── attendance_routes.py       # Trainer session attendance endpoints
+│   ├── student_attendance_routes.py # Student attendance endpoints
+│   ├── assessment_routes.py       # Assessment endpoints
+│   ├── review_routes.py           # Review endpoints
+│   └── report_routes.py           # Analytics & CSV export endpoints
 │
-├── services/
-│   ├── trainer_service.py
-│   ├── course_service.py
-│   ├── student_service.py
-│   ├── student_register_service.py    ← NEW
-│   ├── batch_service.py
-│   ├── student_attendance_service.py  ← NEW
-│   ├── assessment_service.py
-│   ├── review_service.py
-│   ├── scheduling_service.py
-│   └── report_service.py
+├── services/                      # Business Logic Layer
+│   ├── ai_recommendation_service.py # Rule-based schedule feasibility engine
+│   ├── groq_service.py            # Groq API client & fallback formatter
+│   ├── trainer_service.py         # Trainer management logic
+│   ├── course_service.py          # Course logic
+│   ├── student_service.py         # Student logic
+│   ├── student_register_service.py# Student enrollment logic
+│   ├── batch_service.py           # Batch scheduling & date calculation logic
+│   ├── student_attendance_service.py # Student attendance logic
+│   ├── assessment_service.py      # Assessment & grading logic
+│   ├── review_service.py          # Review processing logic
+│   └── report_service.py          # Reporting & statistics logic
 │
-├── ai/
-│   ├── openai_client.py
-│   ├── trainer_recommender.py
-│   ├── batch_planner.py
-│   ├── availability_predictor.py
-│   ├── prompt_loader.py
-│   └── prompts/
-│   
+├── templates/                     # Jinja2 HTML Templates
+│   ├── base.html                  # Core layout template
+│   ├── index.html                 # Dashboard page
+│   ├── trainers.html              # Trainer list
+│   ├── trainer_form.html          # Trainer creation form
+│   ├── edit_trainer.html          # Trainer edit form
+│   ├── trainer_details.html       # Trainer profile view
+│   ├── trainer_availability.html  # Trainer schedule management
+│   ├── courses.html               # Course catalog
+│   ├── course_form.html           # Course create/edit form
+│   ├── students.html              # Student list
+│   ├── student_form.html          # Student create/edit form
+│   ├── register_form.html         # Course enrollment form
+│   ├── registrations.html         # Enrollments management
+│   ├── batches.html               # Batch list & filter view
+│   ├── batch_form.html            # Batch creation form with AI recommendations
+│   ├── batch_details.html         # Batch management & session logs
+│   ├── attendance.html            # Trainer session calendar
+│   ├── attendance_dashboard.html  # Student attendance portal
+│   ├── attendance_mark.html       # Attendance entry form
+│   ├── attendance_batch_report.html # Batch attendance report
+│   ├── assessments.html           # Assessment list
+│   ├── assessment_form.html       # Assessment creation form
+│   ├── assessment_marks.html      # Marks entry form
+│   ├── assessment_batch_report.html # Assessment results summary
+│   ├── reviews.html               # Reviews dashboard
+│   ├── review_form.html           # Review entry form
+│   └── reports.html               # Analytics & CSV download dashboard
 │
-├── templates/
-│   ├── base.html
-│   ├── index.html
-│   ├── trainers.html
-│   ├── trainer_form.html
-│   ├── edit_trainer.html              ← NEW
-│   ├── trainer_details.html           ← NEW
-│   ├── trainer_availability.html      ← NEW
-│   ├── courses.html
-│   ├── course_form.html
-│   ├── students.html
-│   ├── student_form.html
-│   ├── register_form.html             ← NEW
-│   ├── registrations.html             ← NEW
-│   ├── batches.html
-│   ├── batch_form.html
-│   ├── batch_details.html             ← NEW
-│   ├── attendance.html
-│   ├── attendance_dashboard.html      ← NEW
-│   ├── attendance_mark.html           ← NEW
-│   ├── attendance_batch_report.html   ← NEW
-│   ├── assessments.html
-│   ├── assessment_form.html           ← NEW
-│   ├── assessment_marks.html          ← NEW
-│   ├── assessment_batch_report.html   ← NEW
-│   ├── reviews.html
-│   ├── review_form.html               ← NEW
-│   └── reports.html                   ← NEW
+├── static/                        # Static Assets
+│   ├── css/                       # Custom styles
+│   └── js/                        # JavaScript (batch.js for dynamic AI fetch)
 │
-├── static/
-│   ├── css/
-│   └── js/
-│
-├── docs/
-└── tests/
+├── docs/                          # Architecture & design documentation
+└── tests/                         # Automated Unit & Integration Tests
+    ├── test_batch.py              # Batch, session & AI recommendation tests
+    └── test_student_register.py   # Registration workflow tests
 ```
 
 ---
 
 # Folder Responsibilities
 
-## app.py
-Starts Flask, loads configuration, registers all Blueprints, serves the dashboard home page with aggregated statistics.
+## `app.py`
+Application launcher. Initializes database schemas, registers Flask blueprints, and serves the dashboard root route (`/`).
 
-## database/
-Only database initialization, schema and SQLite connection.
+## `database/`
+Database configuration (`db.py`) handling SQLite connections, PRAGMA foreign key constraints, and session migrations.
 
-## models/
-**Only data access.**
-- SQL queries
-- CRUD operations
-- No business logic, no AI, no HTML
+## `models/`
+Data access tier executing SQL queries against SQLite. Contains data access methods with zero HTML or UI code.
 
-## routes/
-Receives browser requests.
-- GET / POST handlers
-- Reads form data
-- Calls services
-- Returns HTML or JSON responses
+## `routes/`
+Controller tier handling HTTP requests, route parameters, rendering Jinja2 templates, and exposing JSON REST endpoints (including `/api/recommendations/*`).
 
-Never:
-- SQL
-- Scheduling logic
-- AI prompts
+## `services/`
+Core business domain logic:
+- `ai_recommendation_service.py`: Computes slot availability, date windows, trainer skill match, and schedule feasibility across 52 weeks.
+- `groq_service.py`: Interfaces with Groq REST API (`llama-3.3-70b-versatile`) to generate natural language advice.
+- `batch_service.py`: End date calculations, holiday skipping, session creation, and workload checks.
 
-## services/
-Business logic layer.
-- Input validation
-- Scheduling and date calculations
-- Availability checks
-- Trainer allocation
-- Reports aggregation
-- Coordinates Models and AI
+## `templates/` & `static/`
+User interface templates and client JavaScript interactions.
 
-## ai/
-Everything related to OpenAI.
-- Prompt templates
-- Client
-- Recommendations
-- Predictions
-
-## templates/
-All Jinja2 HTML templates.
-Contains pages such as:
-- dashboard.html
-- trainers.html
-- courses.html
-- students.html
-- batches.html
-- attendance.html
-- assessments.html
-- reviews.html
-- reports.html
-
-## static/css
-Stylesheets.
-
-## static/js
-Client-side JavaScript.
-- Form validation
-- Fetch API calls
-- Dynamic UI interactions
-
-## docs
-Architecture, API, ER diagrams.
-
-## tests
-Unit and integration tests.
+## `tests/`
+Automated test suite ensuring system integrity across registration flows, batch scheduling, and AI recommendation endpoints.
 
 ---
 
 # Request Flow
 
-Standard requests:
+### Hybrid AI Recommendation Request Flow:
 
-```
-Browser
-   ↓
-Routes
-   ↓
-Services
-   ↓
-Models
-   ↓
-SQLite
-```
-
-AI requests (Planned):
-
-```
-Browser
- ↓
-Routes
- ↓
-Services
- ↓
-AI
- ↓
-OpenAI
+```text
+Browser (batch_form.html select course/trainer)
+    │
+    │ AJAX Fetch GET /api/recommendations/course/<id>
+    ▼
+batch_routes.py (@batch_bp.route)
+    │
+    ▼
+AIRecommendationService.get_course_recommendations()
+    │
+    ├─► BatchService / TrainerService (Filter skills & check 52-week slot conflicts)
+    │
+    ▼
+GroqService.generate_recommendation(prompt, structured_data)
+    │
+    ├─► Groq Cloud API (Llama 3.3 70B)  [or Rule-Based Fallback Formatter]
+    │
+    ▼
+Returns JSON response -> Displayed in UI container via batch.js
 ```
 
 ---
 
 # Getting Started
 
+### 1. Prerequisites
+- Python 3.9+
+- Groq API Key (Optional; fallback rule engine will operate if omitted)
+
+### 2. Clone & Setup Environment
+
 ```bash
-git clone https://github.com/<your-username>/ai-batch-planner.git
+git clone https://github.com/orion-stardust/ai-batch-planner.git
 cd ai-batch-planner
 
+# Create virtual environment
 python -m venv .venv
 
-# Windows
+# Activate virtual environment
+# Windows:
 .venv\Scripts\activate
-
-# Linux/macOS
+# Linux/macOS:
 source .venv/bin/activate
 
+# Install dependencies
 pip install -r requirements.txt
+```
 
+### 3. Configure Environment Variables
+
+Copy `.env.example` to `.env` and insert your Groq API key:
+
+```bash
+cp .env.example .env
+```
+
+`.env` configuration:
+```env
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=llama-3.3-70b-versatile
+```
+
+### 4. Run Application
+
+```bash
 python app.py
 ```
 
-Visit http://127.0.0.1:5000
+Open your browser and visit: `http://127.0.0.1:5000`
+
+### 5. Run Unit Tests
+
+Execute the automated test suite to verify project functionality:
+
+```bash
+python -m unittest discover -s tests -p "test_*.py"
+```
 
 ---
 
 # Roadmap
 
-- [x] Phase 1: CRUD modules (Trainers, Courses, Students, Batches)
-- [x] Phase 2: Scheduling & Reports (Batch Sessions, Attendance, Assessments, Reports Dashboard)
-- [x] Phase 2.5: Student Registration, Student Attendance, Reviews
-- [ ] Phase 3: AI Planning & Recommendations (OpenAI Integration)
-- [ ] Phase 4: Notifications & Deployment
+- [x] **Phase 1**: CRUD modules (Trainers, Courses, Students, Batches)
+- [x] **Phase 2**: Scheduling & Reports (Batch Sessions, Attendance, Assessments, Analytics Dashboard)
+- [x] **Phase 2.5**: Student Registration, Student Attendance, Reviews
+- [x] **Phase 3**: Hybrid AI Planning & Recommendation Engine (Groq Llama 3.3 70B + Rule Engine)
+- [ ] **Phase 4**: Role-based Authentication & Production Deployment
 
 ---
 
 # Future Enhancements
 
-- PostgreSQL migration
-- Docker containerization
-- REST API
-- Mobile App
-- Multi-campus support
-- Calendar Integration
-- Email Notifications
-- Role-based Authentication (Admin, Trainer, Student)
-- OpenAI-powered Trainer Recommendations
-- Automated batch scheduling with conflict detection
+- PostgreSQL database migration
+- Docker containerization & CI/CD deployment pipeline
+- Role-based access control (Admin, Trainer, Student portals)
+- Email & WhatsApp automated batch notifications
+- Google Calendar / Outlook integration for trainers
 
 ---
 
 # Contributing
 
-Fork the repository, create a feature branch, commit changes, and submit a Pull Request.
+1. Fork the repository
+2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
 
 ---
 
 # License
 
-MIT License
+Distributed under the MIT License.
 
 ---
 
-# Author
+# Authors
 
 **Ezad, Buvanesh & Sankar**
+

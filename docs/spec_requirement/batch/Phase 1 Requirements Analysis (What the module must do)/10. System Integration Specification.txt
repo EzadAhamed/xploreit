@@ -1,0 +1,19 @@
+Purpose: Defines integration points for AI planning, attendance, student enrollment, and reporting according to codebase implementation.
+
+Implemented Integration Components:
+
+1. Hybrid AI Batch Recommendation Engine:
+   - Integrates `AIRecommendationService` with `GroqService` using Groq Cloud API (`llama-3.3-70b-versatile`) and a 52-week rule-based feasibility scheduler.
+   - Provides dynamic AJAX endpoints `/api/recommendations/course/<id>` and `/api/recommendations/trainer/<id>` for intelligent trainer allocation and optimal schedule recommendations.
+   - Includes deterministic fallback formatting if API keys are unconfigured.
+
+2. Student Enrollment & Registration System:
+   - Integrates `StudentRegisterService` (`student_register`) maintaining student course enrollments, status transitions (`registered` -> `assigned` -> `completed`), and real-time `enrolled_count` updates on batches.
+
+3. Attendance & Assessment Modules:
+   - Links daily trainer session attendance (`batch_session`) and student attendance records (`student_attendance`) to active `batch_id`.
+   - Manages assessment definitions (`assessment`) and student marks evaluation (`student_mark`).
+
+4. Analytics & CSV Export Module:
+   - Aggregates institute operational metrics and exports filterable report data to downloadable CSV files (`report_service.py`).
+

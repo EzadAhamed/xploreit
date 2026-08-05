@@ -1,0 +1,24 @@
+Purpose of the module: Defines system integrations implemented across trainer services and AI recommendation engines.
+
+Batch Module:
+- Assign trainer to batches with conflict checking.
+- Check date-wise availability (`trainer_availablity`).
+- Workload tracking and active batch allocation.
+
+Course Module:
+- Skill mapping and technology stack alignment validation.
+- Match trainer skills against course tech stack before batch assignment.
+
+Attendance & Session Module:
+- Trainer session attendance tracking (`batch_session`).
+- Daily session substitute trainer assignment on leave.
+
+Report Module:
+- Trainer utilization metrics and attendance rates in analytics dashboard.
+
+AI Module:
+- Hybrid AI Trainer Recommendation Engine (`AIRecommendationService` & `GroqService`).
+- Evaluates trainer skill qualifications, 52-week slot schedule availability, and natural language formatting via Groq API (`llama-3.3-70b-versatile`).
+
+Authentication & Audit Module:
+- Action logging to `trainer_audit.log`.
