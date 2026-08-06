@@ -320,8 +320,8 @@ Returns JSON response -> Displayed in UI container via batch.js
 ### 2. Clone & Setup Environment
 
 ```bash
-git clone https://github.com/orion-stardust/ai-batch-planner.git
-cd ai-batch-planner
+git clone https://github.com/EzadAhamed/xploreit.git
+cd xploreit
 
 # Create virtual environment
 python -m venv .venv
